@@ -1,179 +1,132 @@
+import { filasDe } from '../view/caras';
+import type Phaser from 'phaser';
 import { asset } from '../asset';
+import { services } from '../app/services';
+import { enDos } from '../view/Franja';
+import { TIERRAS } from './portada';
+import { LADOS, Lienzo, TINTA, actor, aire, azar, banda, caja, cara, chispas, clamp01, css, cual, entra, escribe, estallido, foto, fugas, lerp, lista, mezcla, palabra, planta, poligono, pon, pose, rebasa, recorte, sacude, sale, sombra, talla, tramo, velo, type Actor, type C } from './lienzo';
 
-/** Before the match, like Nintendo World Cup but with more punch: first the jumbo of the family flies to the kingdom through the clouds (it
- *  comes in fast, hangs a moment and shoots off), then the two crests come in from the sides and meet with a bang under a big VS, each on
- *  the rays of its colours with its flag waving. Under them the two squads and the line that says how the rivals play. Tap or any key skips. */
+/** Before a match: the jumbo of the family flies to the kingdom with everybody on top of it, and the two captains meet face to face, giant, each on
+ *  his side of a screen split in two. The family calls, the rivals answer, they push, and with the last blow the two halves open like doors and
+ *  the match is behind them. It is drawn on the hits of its music (audio/songs.ts, DUELO: a beat is 0.4 s). A tap or any key goes to the end. */
 export interface VsInfo {
-  us: string; them: string; place: string; style: string; color: string; ours: string[]; theirs: string[]; avatar: (id: string, scale: number) => string;
+  us: string; them: string; place: string; style: string; ours: string[]; theirs: string[];
+  /** Who shouts for the family: the captain of whoever plays. */
+  capitan?: string;
   /** Which kingdom the match is in: bosque, arrecife, nubes or volcan. */
   kingdom?: string;
-  /** Plays a sound of the game by its name (the whoosh of the plane, the bang of the crests). */
-  sfx?: (name: string) => void;
 }
+/** The moments, seconds. The trip lasts until the two sides crash. */
+export const DUELO_T = { choque: 1.6, nuestro: 2.4, suyo: 3.2, pulso: 4, firme: 4.8, fin: 5.6 } as const;
+const T = DUELO_T;
+const LADO_IMG: Record<string, string> = { bosque: 'bg_bosque', arrecife: 'bg_arrecife', nubes: 'bg_nubes', volcan: 'bg2_volcan' };
 
-/** The colours of each kingdom on this screen: its side of the picture (light and dark rays) and its flag. */
-const CREST: Record<string, { c: string; d: string; l: string }> = {
-  bosque: { c: '#f07a1e', d: '#a04a10', l: '#f9a24e' },
-  arrecife: { c: '#1f6fc4', d: '#123f7a', l: '#4f97e0' },
-  nubes: { c: '#7a4fd0', d: '#4a2a8a', l: '#9a76e6' },
-  volcan: { c: '#da251d', d: '#7a1410', l: '#e2554f' },
-};
-const FAMILY = { c: '#2a5bd7', d: '#132961', l: '#597fe0' };
-
-const NAVY = '#2c4a94', W = 320, H = 176;
-/** The trip of the plane lasts this long (ms); then the two crests meet. */
-export const VS_TRIP = 1500;
-type C = CanvasRenderingContext2D;
-const box = (c: C, col: string, x: number, y: number, w: number, h: number): void => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); };
-const text = (c: C, t: string, x: number, y: number, col: string, size = 8): void => {
-  c.font = `${size}px NES, monospace`; c.textAlign = 'center'; c.textBaseline = 'top';
-  c.fillStyle = '#000'; c.fillText(t, Math.round(x) + 1, Math.round(y) + 1); c.fillStyle = col; c.fillText(t, Math.round(x), Math.round(y));
-};
-const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
-const outCubic = (u: number): number => 1 - (1 - clamp01(u)) ** 3;
-const inCubic = (u: number): number => clamp01(u) ** 3;
-const outBack = (u: number): number => { const k = clamp01(u) - 1; return 1 + 2.4 * k * k * k + 1.4 * k * k; };
-
-/** The jumbo (tools/build_escudos.py), drawn `k` times its size and tilted: every column a little higher or lower than the one before. */
-function plane(c: C, img: HTMLImageElement | null, x: number, y: number, tilt: number, k: number): void {
-  if (!img) return;
-  for (let sx = 0; sx < img.width; sx++) c.drawImage(img, sx, 0, 1, img.height, Math.round(x) + sx * k, Math.round(y) + Math.round((sx - img.width / 2) * tilt) * k, k, img.height * k);
-}
-
-/** A cloud of the NES: three white slabs with a shade under them. */
-function cloud(c: C, x: number, y: number, w: number, far: boolean): void {
-  const a = far ? '#6f8fd8' : '#ffffff', b = far ? '#5a7ac8' : '#c9d6f4', X = Math.round(x), Y = Math.round(y);
-  box(c, b, X + 2, Y + 5, w - 4, 3); box(c, a, X, Y + 2, w, 4); box(c, a, X + 4, Y, Math.round(w * 0.45), 3); box(c, a, X + Math.round(w * 0.5), Y + 1, Math.round(w * 0.3), 2);
-}
-
-/** The first part: the jumbo of the family flies to the kingdom through the clouds. It comes in fast, hangs a moment and shoots off. */
-function drawTrip(c: C, v: VsInfo, im: Art, t: number): void {
-  // the sky: darker above, and the clouds rush past (the nearer, the faster)
-  box(c, '#22387a', 0, 0, W, 54); box(c, NAVY, 0, 54, W, 70); box(c, '#3a5cb0', 0, 124, W, H - 124);
-  const boost = 1 + 2.2 * inCubic((t - 1050) / 450);
-  for (let i = 0; i < 9; i++) {
-    const far = i % 3 === 0, sp = (far ? 0.05 : 0.12 + (i % 4) * 0.035) * boost, w = far ? 26 : 34 + (i % 3) * 10;
-    const x = ((i * 83 - t * sp) % (W + 80) + (W + 80)) % (W + 80) - 60;
-    cloud(c, x, 34 + ((i * 47) % 124), w, far);
+export class Duelo {
+  private paisaje: HTMLImageElement; private avion = foto(asset('assets/ui/avion.png')); private escudos: [HTMLImageElement, HTMLImageElement]; private reino: string;
+  constructor(private game: Phaser.Game, readonly v: VsInfo) {
+    this.reino = v.kingdom && LADO_IMG[v.kingdom] ? v.kingdom : 'volcan'; this.paisaje = foto(asset(`assets/stadium/${LADO_IMG[this.reino]}.png`)); this.escudos = [foto(asset('assets/ui/escudo_familia.png')), foto(asset(`assets/ui/escudo_${this.reino}.png`))];
   }
-  text(c, 'COPA FAMILIA GG', W / 2, 6, '#fff');
-  const where = `RUMBO A ${nesUp(v.place)}`;
-  text(c, where.slice(0, Math.max(0, Math.floor((t - 150) / 28))), W / 2, 17, '#ffd447');
-  // the plane: in from the left, a moment in the middle of the picture, and away to the right
-  const pw = 120, enter = outCubic(t / 620), leave = inCubic((t - 1050) / 450);
-  const x = -pw - 10 + enter * (W / 2 - pw / 2 + pw + 10) + leave * (W + 40), y = 70 + Math.sin(t / 150) * 2 - leave * 10;
-  const tilt = -0.05 * (1 - enter) - 0.07 * leave + Math.sin(t / 240) * 0.012;
-  // the lines of speed it leaves behind, longer when it shoots off
-  for (let i = 0; i < 6; i++) { const ly = y + 14 + i * 5 + ((i * 7) % 3), len = (14 + ((i * 13) % 18)) * (0.6 + boost * 0.5); box(c, i % 2 ? '#ffffff' : '#bcd0ff', x - len - 4 - ((t / 6 + i * 11) % 14), ly, Math.round(len), 1); }
-  plane(c, im.plane, x, y, tilt, 2);
-  // the flash of the arrival
-  const fl = clamp01((t - (VS_TRIP - 110)) / 110);
-  if (fl > 0) { c.globalAlpha = fl; box(c, '#fff', 0, 0, W, H); c.globalAlpha = 1; }
-}
+  private quien(id: string): Actor | null { return actor(this.game, id); }
+  pinta(c: C, t: number): void { if (t < T.choque) this.viaje(c, t); else this.duelo(c, t); }
 
-/** The rays behind the two crests, like the versus of the fighting games: each side in its colours, turning slowly. Painted once per step of
- *  the turn and kept. */
-function rays(kid: string, step: number): ImageData {
-  const key = `${kid}_${step}`; let d = RAYS.get(key);
-  if (d) return d;
-  d = new ImageData(W, H);
-  const k = CREST[kid] ?? CREST.volcan, hex = (h: string): [number, number, number] => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-  const pal = [[hex(FAMILY.c), hex(FAMILY.l), hex(FAMILY.d)], [hex(k.c), hex(k.l), hex(k.d)]];
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const split = W / 2 + (H / 2 - y) * 0.22, side = x < split ? 0 : 1, i = (y * W + x) * 4;
-    let col: [number, number, number];
-    if (Math.abs(x - split) < 1.5) col = [255, 255, 255];
-    else {
-      const dx = x - W / 2, dy = (y - 88) * 1.25, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx) / (Math.PI * 2) + 0.5;
-      const band = Math.floor(a * 28 + step / 3) % 2 === 0;
-      // a darker heart behind the VS, and a checker of the two tones where the rays fade into it (the dither of the NES)
-      col = r < 34 ? pal[side][2] : r < 50 && (x + y) % 2 === 0 ? pal[side][2] : pal[side][band ? 1 : 0];
+  // ---------------------------------------------------------------- the trip
+  private viaje(c: C, t: number): void {
+    const W = c.canvas.width, H = c.canvas.height, im = this.paisaje, prisa = 1 + 5 * entra((t - 1.1) / 0.5), cielo = TIERRAS.find((q) => q.img === LADO_IMG[this.reino])?.cielo ?? 0x32a0e8, luz = LADOS[this.reino];
+    caja(c, css(cielo), 0, 0, W, H); if (lista(im)) { const off = ((Math.round(-t * 90 * (0.7 + prisa * 0.3)) % 1280) + 1280) % 1280; for (let q = off - 1280; q < W; q += 1280) c.drawImage(im, q, H - 230); }
+    for (let i = 0; i < 7; i++) { const w = 60 + azar(i) * 70, vuelta = W + 240, x = ((((azar(i * 3) * vuelta - t * (260 + azar(i * 7) * 240) * prisa) % vuelta) + vuelta) % vuelta) - 130, y = H * (0.12 + azar(i * 5) * 0.8); nube(c, x, y, w, 0.55 - 0.25 * clamp01((t - 0.7) / 0.4)); }
+    aire(c, t, 0, H, 900 * prisa, 22, 'rgba(255,255,255,.75)', 70 * Math.min(2, prisa), 1);
+    // the jumbo: it comes in fast, hangs in the middle and shoots off, with the six on its roof
+    const K = W >= 400 ? 5 : 4, ancho = 60 * K, llega = rebasa(t / 0.55, 0.8), va = entra((t - 1.1) / 0.5), x = lerp(-ancho - 20, W / 2 - ancho / 2, llega) + va * (W + 60), y = H * 0.46 + Math.sin(t * 7) * 3 - va * 24, incl = -0.1 * (1 - clamp01(t / 0.5)) - 0.12 * va + Math.sin(t * 4.2) * 0.015;
+    const en = (px: number): number => Math.round((px - ancho / 2) * incl);
+    if (lista(this.avion)) {
+      // (their bodies end inside the plane, which is drawn after them)
+      this.v.ours.forEach((id, i) => { const A = this.quien(id); if (!A) return; const m = cual(A, 'celebrate_down', 'nk_banzai_down'), n = Math.floor(t * 9 + i * 1.7), px = (15.5 + i * 6.3) * K, arriba = i > 3 ? 4.2 : 6.5; pon(c, A, m, 1 + (n % 3), x + px, y + arriba * K + en(px) + 17 - (n % 2) * 3, 1); });
+      for (let sx = 0; sx < 60; sx++) c.drawImage(this.avion, sx, 0, 1, 24, Math.round(x) + sx * K, Math.round(y) + en(sx * K), K, 24 * K);
+      for (let i = 0; i < 3; i++) nube(c, x - 30 - i * 34 - ((t * 160) % 34), y + 13 * K + en(0) + (i % 2) * 6, 40 - i * 7, 0.7);
     }
-    d.data[i] = col[0]; d.data[i + 1] = col[1]; d.data[i + 2] = col[2]; d.data[i + 3] = 255;
+    for (let i = 0; i < 3; i++) { const vuelta = W + 420, xx = ((((azar(i * 13 + 2) * vuelta - t * 760 * prisa) % vuelta) + vuelta) % vuelta) - 210; nube(c, xx, H * (0.16 + i * 0.36), 170, 0.95 - 0.55 * clamp01((t - 0.7) / 0.4)); }   // (thinner when they run: white things that cross that fast are a flicker)
+    // where to
+    const a = sale(t / 0.18), L = talla(this.v.place, W - 40, [3, 2], { bandas: [0xffffff, 0xfff3a0, mezcla(luz.l, 0xffd447, 0.4)], tinta: 3, borde: 1, sombra: 3, inclina: 0.2 }), z = t < 0.42 ? 0 : t < 0.46 ? 1.7 : t < 0.5 ? 1.2 : 1; poligono(c, [-20, 8, lerp(-140, 104, a), 8, lerp(-150, 94, a), 27, -20, 27], css(TINTA)); if (a > 0.9) escribe(c, 'RUMBO A', { k: 1, bandas: [0xffffff, 0xffffff, 0xd8e8ff], tinta: 0, sombra: 0, inclina: 0.2 }, 12, 18, -1); if (z) escribe(c, this.v.place, L, W / 2, H - 28, 0, z);
+    const f = Math.max(clamp01((t - T.choque + 0.12) / 0.12), t < 0.1 ? 1 - t / 0.1 : 0); if (f > 0) { c.fillStyle = `rgba(255,255,255,${f})`; c.fillRect(0, 0, W, H); }
   }
-  RAYS.set(key, d);
-  return d;
+
+  // ---------------------------------------------------------------- face to face
+  /** How far the line between the two has been pushed, px. */
+  private empuje(t: number, W: number): number { const p = W * 0.075; return t < T.nuestro ? 0 : t < T.suyo ? p * rebasa((t - T.nuestro) / 0.16) : t < T.pulso ? lerp(p, -p, rebasa((t - T.suyo) / 0.18)) : t < T.firme ? lerp(-p, 0, sale((t - T.pulso) / 0.2)) + Math.sin(t * 62) * 5 : 0; }
+  /** `abre`: 0 closed, 1 the two halves are out of the screen. */
+  private duelo(c: C, t: number, abre = 0): void {
+    const W = c.canvas.width, H = c.canvas.height, u = t - T.choque, e = this.empuje(t, W), linea = (y: number): number => W / 2 + e + (H / 2 - y) * 0.34, choca = clamp01((u + 0.02) / 0.09), G = H >= 225 ? 6 : 4, base = H - 46, d = entra(abre) * W * 0.72;
+    const golpes = [T.choque, T.nuestro, T.suyo, T.fin], sh = golpes.reduce((s, g, i) => s + sacude(t - g, [11, 5, 5, 12][i], 0.3), 0) + (t > T.pulso && t < T.firme ? Math.round(Math.sin(t * 75) * 2) : 0);
+    if (!abre) caja(c, '#0b0818', 0, 0, W, H); c.save(); c.translate(0, sh);
+    for (const s of [0, 1] as const) {
+      const col = LADOS[s ? this.reino : 'familia'], izq = (y: number): number => (s ? linea(y) + d : -40 - d), der = (y: number): number => (s ? W + 40 + d : linea(y) - d), dir = s ? -1 : 1, mio = s ? T.suyo : T.nuestro, habla = (t >= mio && t < mio + 0.8) || t < T.nuestro - 0.25 || t >= T.pulso, al = W >= 400 ? 0.245 : 0.2, x = (s ? W * (1 - al) : W * al) + e * 0.55 + dir * (d ? -d : 0) - dir * (1 - choca) * W * 0.5, id = s ? this.v.theirs[1] : this.v.capitan ?? this.v.ours[1], A = this.quien(id);
+      recorte(c, -12, H + 12, izq, der, () => {
+        caja(c, css(col.c), 0, -14, W, H + 28); for (let q = -4; q < 14; q++) { const X = q * 54 + dir * ((t * 150) % 54) + (s ? 0 : -54); poligono(c, [X, -14, X + 22, -14, X + 22 + dir * H * 0.5, H + 14, X + dir * H * 0.5, H + 14], css(col.l, 0.17)); }
+        const r = Math.min(W * 0.3, H * 0.62) * (t >= mio && t < mio + 0.1 ? 1.25 : 1); estallido(c, x, H * 0.42, r, 14, t * 0.35 * dir, css(col.l, 0.75), 0.74); velo(c, col.d, 0, W, H * 0.4, H + 10, 0.92); aire(c, t, 0, base, -dir * 620, 12, 'rgba(255,255,255,.35)', 80, 1);
+        if (habla) fugas(c, x, H * 0.4, H * 0.42, 20, Math.floor(t * 13) + s, 'rgba(255,255,255,.42)', 8);
+        if (A) { const perro = id === 'thor', f = cara(A, habla ? 'grito' : 'furia', G, perro ? 24 : filasDe(A.meta, 30, 6)), late = habla ? Math.round(Math.abs(Math.sin(t * 24)) * 2) : 0; planta(c, f, x - (perro ? dir * 8 * G : 0), base + 6 + late, !!s, t >= mio && t < mio + 0.07 ? 1.09 : 1); }
+      });
+    }
+    // the edge between them: lightning while they push
+    if (!abre) { banda(c, -12, H + 12, (y) => linea(y) - 3, (y) => linea(y) + 3, '#ffffff'); if (u > 0.05) rayo(c, linea, H, t, t > T.pulso && t < T.firme ? 1 : 0.45); } else { banda(c, -12, H + 12, (y) => linea(y) - d - 4, (y) => linea(y) - d, '#ffffff'); banda(c, -12, H + 12, (y) => linea(y) + d, (y) => linea(y) + d + 4, '#ffffff'); }
+    if (!abre) this.letras(c, t, u, e, W, H, base);
+    c.restore();
+    const luz = golpes.reduce((m, g, i) => Math.max(m, t >= g && t < g + 0.14 ? (1 - (t - g) / 0.14) * [1, 0.35, 0.35, 0.9][i] : 0), 0); if (luz && !abre) { c.fillStyle = `rgba(255,255,255,${luz})`; c.fillRect(0, 0, W, H); }
+  }
+  private letras(c: C, t: number, u: number, e: number, W: number, H: number, base: number): void {
+    // the two squads, on a floor of their own: each one jumps in when his side is called
+    banda(c, base, H + 12, () => 0, () => W, 'rgba(11,8,24,.86)'); banda(c, base, base + 1, () => 0, () => W, '#ffffff');
+    for (const s of [0, 1] as const) {
+      const ids = s ? this.v.theirs : this.v.ours, desde = s ? T.suyo : T.nuestro, paso = Math.min(33, (W / 2 - 18) / 6), dir = s ? -1 : 1;
+      ids.forEach((id, i) => { const A = this.quien(id), q = t - desde - i * 0.07; if (!A || q < 0) return; const x = s ? W - 20 - i * paso : 20 + i * paso, y = H - 5, salta = q < 0.3 ? Math.sin((q / 0.3) * Math.PI) * 26 : 0, fin = t >= T.firme, m = q < 0.3 || fin ? cual(A, 'celebrate_down', 'nk_banzai_down') : cual(A, 'ready_right', 'idle_right'), p = q < 0.3 ? 1 : fin ? pose(m, t + i * 0.13) : pose(m, t + i * 0.2), dy = fin ? Math.max(0, Math.sin((t - T.firme) * 15.7 - i * 0.5)) * 7 : salta; sombra(c, x, y, 11, 1, 0.5); pon(c, A, m, p, x, y - dy, dir); chispas(c, q - 0.28, { n: 5, x, y, v: [20, 60], ang: [0.6, 0.9], dur: 0.22, cols: [0xffffff], s: 3, semilla: i, f: 'bola' }); });
+      const nombre = (s ? this.v.them : this.v.us).toUpperCase(), col = LADOS[s ? this.reino : 'familia'], L = talla(nombre, W / 2 - 26, [2, 1], { bandas: [0xffffff, 0xfff3b0, mezcla(col.l, 0xffd447, s ? 0.15 : 0)], tinta: 3, borde: 0, sombra: 2, inclina: 0.2 }), q = t - desde; if (q >= 0) escribe(c, nombre, L, s ? W - 10 : 10, base - 9, s ? 1 : -1, q < 0.04 ? 1.8 : q < 0.08 ? 1.2 : 1);
+      const im = this.escudos[s]; if (u > 0.12 && lista(im) && W >= 400) c.drawImage(im, Math.round(s ? W - 8 - 48 : 8), 8 + Math.round((1 - rebasa((u - 0.12) / 0.2)) * -70), 48, 56);
+    }
+    // VS, with its own burst
+    const cx = W / 2 + e, cy = H * 0.4, q = u - 0.06, k = q < 0 ? 0 : q < 0.05 ? 2 : q < 0.1 ? 1.35 : t > T.pulso && t < T.firme ? 1 + Math.abs(Math.sin(t * 16)) * 0.1 : 1;
+    if (k) { const R = Math.min(W * 0.13, 58) * k; estallido(c, cx + 2, cy + 3, R * 1.22, 14, t * 0.4, css(TINTA), 0.7); estallido(c, cx, cy, R * 1.1, 14, t * 0.4, '#ffffff', 0.7); estallido(c, cx, cy, R * 0.95, 14, t * 0.4, '#e8322a', 0.7); escribe(c, 'VS', { k: W >= 400 ? 6 : 4, bandas: [0xfffbe0, 0xffe45c, 0xffa52e], tinta: 4, borde: 0, sombra: 4, inclina: 0.2 }, cx, cy, 0, k); }
+    chispas(c, u, { n: 60, x: W / 2, y: H * 0.42, v: [120, 560], ang: [0, 1], g: 220, dur: 0.8, cols: [0xffffff, 0xffe45c, 0xffa52e], s: 4, semilla: 9 });
+    // where they play, and how the rivals play
+    const a = rebasa((u - 0.25) / 0.2, 0.8); if (u > 0.25) { const L = talla(this.v.place, W * 0.5, [2, 1], { bandas: [0xffffff, 0xfff3a0, 0xffd447], tinta: 2, sombra: 0, inclina: 0.2 }), o = palabra(this.v.place, L); void o; escribe(c, this.v.place, L, W / 2, lerp(-20, 16, a)); }
+    if (t >= T.firme) { const L = { k: 1, bandas: [0xffffff, 0xffffff, 0xe8e0ff], tinta: 0, sombra: 0, inclina: 0 } as const, txt = this.v.style.toUpperCase(), ls = palabra(txt, L).width <= W - 30 ? [txt] : enDos(txt), w = Math.max(...ls.map((l) => palabra(l, L).width)), v = sale((t - T.firme) / 0.14), hh = ls.length * 15 + 9, y = W < 400 ? 31 : H * 0.4 + 47, m = (w / 2 + 14) * v; poligono(c, [W / 2 - m - 6, y + hh + 2, W / 2 - m + 4, y - 2, W / 2 + m + 6, y - 2, W / 2 + m - 4, y + hh + 2], '#ffffff'); poligono(c, [W / 2 - m - 3, y + hh, W / 2 - m + 6, y, W / 2 + m + 3, y, W / 2 + m - 6, y + hh], css(LADOS[this.reino].d)); if (v >= 1) ls.forEach((l, i) => escribe(c, l, L, W / 2, y + 12 + i * 15)); }
+  }
+  /** The two halves open; what is under them is the match. `u`: 0 to 1. */
+  abre(c: C, u: number): void { c.clearRect(0, 0, c.canvas.width, c.canvas.height); if (u < 1) this.duelo(c, T.fin + 0.3, Math.max(0.0001, u)); }
 }
-const RAYS = new Map<string, ImageData>();
-
-/** The second part: the two crests come in from the sides and meet with a bang, VS lands between them, the flags wave. */
-function drawVs(c: C, v: VsInfo, kid: string, im: Art, t: number): void {
-  c.putImageData(rays(kid, Math.floor(t / 110) % 6), 0, 0);
-  // the shake of the bang
-  const bang = t - 330, sh = bang >= 0 && bang < 260 ? Math.round(Math.sin(bang / 14) * 3 * (1 - bang / 260)) : 0;
-  text(c, 'COPA FAMILIA GG', W / 2, 6, '#fff');
-  text(c, nesUp(v.place), W / 2, 17, '#ffd447');
-  const e = outBack(t / 360), bob = t > 500 ? Math.round(Math.sin(t / 260) * 1.5) : 0;
-  // the crests, twice their size: they come in from the sides, overshoot a little and settle
-  const lx = -100 + e * (100 + 22) + sh, rx = W + 4 - e * (W + 4 - 202) - sh, cy = 32;
-  for (const [img, x, dy] of [[im.us, lx, bob], [im.them, rx, -bob]] as [HTMLImageElement | null, number, number][]) {
-    if (!img) continue;
-    c.globalAlpha = 0.4; c.drawImage(shadowOf(img), Math.round(x) + 6, cy + dy + 6, 96, 112); c.globalAlpha = 1;
-    c.drawImage(img, Math.round(x), cy + dy, 96, 112);
+/** A cloud: solid puffs with their light above and their shade below (painted once for each size and kept). */
+const NUBES = new Map<string, HTMLCanvasElement>();
+function nube(c: C, x: number, y: number, w0: number, a: number): void {
+  const w = Math.max(24, Math.round(w0 / 12) * 12), v = Math.floor(w0) % 3, k = `${w}_${v}`; let o = NUBES.get(k);
+  if (!o) {
+    const h = Math.round(w * 0.42); o = document.createElement('canvas'); o.width = w; o.height = h; const q = o.getContext('2d')!, P = [[[0.17, 0.74, 0.15], [0.36, 0.5, 0.2], [0.58, 0.42, 0.23], [0.78, 0.66, 0.18]], [[0.2, 0.62, 0.18], [0.44, 0.44, 0.24], [0.68, 0.64, 0.19], [0.86, 0.8, 0.12]], [[0.14, 0.8, 0.12], [0.32, 0.6, 0.18], [0.54, 0.5, 0.21], [0.72, 0.48, 0.19], [0.87, 0.74, 0.13]]][v];
+    const capa = (dx: number, dy: number, z: number, col: string): void => { q.fillStyle = col; for (const [px, py, r] of P) { const R = r * w * z; for (let j = Math.ceil(-R); j < R; j++) { const Y = Math.round(py * h + dy + j); if (Y >= h - 2) break; const n = Math.round(Math.sqrt(R * R - j * j)); q.fillRect(Math.round(px * w + dx) - n, Y, n * 2, 1); } } };
+    q.fillStyle = '#a9c2ea'; q.fillRect(Math.round(w * 0.06), h - 3, Math.round(w * 0.9), 2); capa(0, 0, 1, '#a9c2ea'); capa(0, -h * 0.05, 0.95, '#d8e6fb'); capa(-w * 0.008, -h * 0.12, 0.86, '#ffffff'); NUBES.set(k, o);
   }
-  if (t > 300) {
-    // VS drops in big and settles
-    const z = 1 + 1.6 * (1 - outCubic((t - 300) / 220)), size = Math.round(24 * z / 2) * 2;
-    text(c, 'VS', W / 2 + 2, 88 - size / 2 + 2 + sh, '#1a1230', size); text(c, 'VS', W / 2, 88 - size / 2 + sh, '#ffe45c', size);
-  }
-  // little stars that twinkle round the crests
-  if (t > 420) for (let i = 0; i < 6; i++) {
-    const on = Math.floor(t / 140 + i * 1.7) % 4, sx = (i < 3 ? 12 : 196) + ((i * 37) % 110), sy = 30 + ((i * 53) % 120);
-    if (on < 2) { box(c, '#fff', sx, sy - on, 1, 1 + on * 2); box(c, '#fff', sx - on, sy, 1 + on * 2, 1); }
-  }
-  const fl = 1 - clamp01((t - 330) / 160) - (t < 120 ? 0 : 0);
-  const open = 1 - clamp01(t / 140);
-  const a = Math.max(t >= 330 ? fl * 0.85 : 0, open);
-  if (a > 0) { c.globalAlpha = a; box(c, '#fff', 0, 0, W, H); c.globalAlpha = 1; }
+  c.globalAlpha = a; c.drawImage(o, Math.round(x), Math.round(y)); c.globalAlpha = 1;
+}
+/** The lightning that runs along the line between the two. */
+function rayo(c: C, linea: (y: number) => number, H: number, t: number, k: number): void {
+  const f = Math.floor(t * 22); for (const [w, col, a] of [[4, '#ffe45c', 26], [1.5, '#ffffff', 26]] as const) { const n = 12, p: number[] = [], q: number[] = []; for (let i = 0; i <= n; i++) { const y = -8 + (i / n) * (H + 16), x = linea(y) + (i % n ? (azar(i * 5 + f) - 0.5) * a * 2 * k : 0); p.push(x + w * k, y); q.unshift(y); q.unshift(x - w * k); } poligono(c, [...p, ...q], col); }
 }
 
-interface Art { plane: HTMLImageElement | null; us: HTMLImageElement | null; them: HTMLImageElement | null }
-
-/** The shape of a picture in black, for its shadow (made once). */
-const SHADOWS = new Map<HTMLImageElement, HTMLCanvasElement>();
-function shadowOf(img: HTMLImageElement): HTMLCanvasElement {
-  let s = SHADOWS.get(img);
-  if (!s) {
-    s = document.createElement('canvas'); s.width = img.width; s.height = img.height;
-    const x = s.getContext('2d')!; x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#000'; x.fillRect(0, 0, s.width, s.height);
-    SHADOWS.set(img, s);
-  }
-  return s;
-}
-
-/** The NES letters have no accented capitals: uppercase without accents. */
-export const nesUp = (t: string): string => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
-
-function draw(c: C, v: VsInfo, kid: string, im: Art, t: number): void {
-  if (t < VS_TRIP) drawTrip(c, v, im, t); else drawVs(c, v, kid, im, t - VS_TRIP);
-}
-
-export function showVs(v: VsInfo, done: () => void, ms = 5600): void {
-  const ui = document.getElementById('ui')!;
-  const kid = v.kingdom && CREST[v.kingdom] ? v.kingdom : 'volcan';
-  const el = document.createElement('div'); el.className = 'vs nesvs'; el.id = 'vs';
-  const row = (ids: string[]): string => `<div class="vrow">${ids.map((id) => v.avatar(id, 1)).join('')}</div>`;
-  el.innerHTML = `<canvas class="vcrest" width="${W}" height="${H}"></canvas>
-    <div class="vteams"><div class="vside l"><b>${nesUp(v.us)}</b>${row(v.ours)}</div><div class="vside r"><b>${nesUp(v.them)}</b>${row(v.theirs)}</div></div>
-    <div class="vstyle">${nesUp(v.style)}</div><div class="vtap">PRESIONA START</div>`;
-  ui.appendChild(el);
-  const cv = el.querySelector('canvas')!, ctx = cv.getContext('2d')!; ctx.imageSmoothingEnabled = false;
-  // the pictures (tools/build_escudos.py); until one is in, it is just not drawn
-  const im: Art = { plane: null, us: null, them: null };
-  const load = (key: keyof Art, file: string): void => { const i = new Image(); i.onload = () => { im[key] = i; }; i.src = asset(`assets/ui/${file}.png`); };
-  load('plane', 'avion'); load('us', 'escudo_familia'); load('them', `escudo_${kid}`);
-  const t0 = performance.now(); let banged = false;
-  v.sfx?.('whoosh');
-  const tick = (): void => {
-    if (!el.isConnected) return;
-    const t = performance.now() - t0;
-    draw(ctx, v, kid, im, t);
-    if (!banged && t >= VS_TRIP + 330) { banged = true; v.sfx?.('pum'); v.sfx?.('whistle'); el.classList.add('met'); }
-    requestAnimationFrame(tick);
+export function showVs(game: Phaser.Game, v: VsInfo, done: () => void): void {
+  const ui = document.getElementById('ui')!, el = document.createElement('div'), audio = services.audio; el.className = 'vs nesvs'; el.id = 'vs';
+  // what the screen says, for whoever does not see it
+  el.innerHTML = '<p class="oculto" role="status"></p>'; el.querySelector('p')!.textContent = `${v.us} contra ${v.them}, en ${v.place}. ${v.style}`;
+  const li = new Lienzo('vcv'), D = new Duelo(game, v); el.appendChild(li.cv); ui.appendChild(el);
+  let t = 0, last = performance.now(), fin = 0, listo = false, hechos = 0; const salta = (): void => { if (t > 0.25 && t < T.fin) { t = T.fin; audio?.play('slam'); } };
+  audio?.play('duelo'); audio?.play('whoosh');
+  const cuadro = (now: number): void => {
+    if (!el.isConnected) return; const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now; li.ajusta(); requestAnimationFrame(cuadro);
+    if (fin) { const u = (now - fin) / 380; D.abre(li.c, u); if (u >= 1) el.remove(); return; }
+    const antes = t; t += dt; const r = listo ? null : audio?.reloj?.() ?? null; if (r !== null && r < T.fin && t < T.fin) t = Math.abs(r - t) > 0.3 ? r : t + (r - t) * 0.12;
+    if (antes < T.choque && t >= T.choque) { el.classList.add('met'); audio?.play('slam'); }
+    D.pinta(li.c, t); if (t < T.fin + 0.09) return;
+    // with the last blow the match gets ready behind the picture; when it has been drawn a couple of times the two halves open
+    if (!listo) { listo = true; window.removeEventListener('keydown', salta); done(); return; }
+    if ((game.scene.isActive('Match') && ++hechos > 2) || t > T.fin + 2) { fin = now; el.classList.add('abre'); }
   };
-  tick();
-  let over = false;
-  const end = (): void => { if (over) return; over = true; window.removeEventListener('keydown', end); el.classList.add('out'); window.setTimeout(() => { el.remove(); done(); }, 220); };
-  el.addEventListener('pointerdown', end); window.addEventListener('keydown', end);
-  window.setTimeout(end, ms);
+  el.addEventListener('pointerdown', salta); window.addEventListener('keydown', salta); requestAnimationFrame(cuadro);
 }
+/** The NES letters have no accented capitals: uppercase without accents. */
+export const nesUp = (t: string): string => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();

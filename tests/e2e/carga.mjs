@@ -32,7 +32,8 @@ for (const who of WHO) {
   const r = await page.evaluate(() => { const c = window.__cs; return { n: c.n, bar: c.bar, phases: Object.keys(c.phases), clock: c.clock1 - c.clock0, wait: c.tFlight - c.t0, dur: c.dur, hud: c.hud, slot: c.sp && c.sp.charge.slot }; });
   ok(`${who}: no hay película, el partido sigue en juego mientras carga`, r.phases.length === 1 && r.phases[0] === 'play' && r.hud === 0, JSON.stringify(r));
   ok(`${who}: la barrita de carga se dibuja sobre el que tira`, r.n > 3 && r.bar >= r.n - 1, `frames ${r.n}, con barra ${r.bar}`);
-  ok(`${who}: el balón sale antes de 1 s (antes eran 3,5 s de película)`, r.wait > 0 && r.wait <= 1.0 && r.dur <= 0.9 + 1e-6, `esperó ${r.wait.toFixed(2)} s, carga de ${r.dur} s`);
+  ok(`${who}: el balón sale antes de 1 s (antes eran 3,5 s de película)`, r.wait > 0 && r.wait <= 1.0 && r.dur <= (who === 'dragon' ? 0.95 : 0.9) + 1e-6,   // (a rival takes a little longer: whoever plays has to get there to cut it)
+     `esperó ${r.wait.toFixed(2)} s, carga de ${r.dur} s`);
   const f = await page.evaluate(() => { const m = window.__futbol.match; return { flight: !!m.flight, state: m.ball.state, kind: m.flight && m.flight.kind }; });
   ok(`${who}: sigue el vuelo del balón en la cancha`, f.flight && f.state === 'scripted', JSON.stringify(f));
   await page.waitForFunction(() => !window.__futbol.match.flight, null, { timeout: 8000 });

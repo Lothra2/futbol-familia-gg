@@ -3,6 +3,7 @@ import { setHumanInput } from '../core/control';
 import { launchSpecial } from '../core/specials';
 import { attackDir } from '../core/field';
 import { StepClock } from '../core/step';
+import { Entre } from '../core/entre';
 import { T } from '../core/tuning';
 import { botFrame, newBot, type BotKind } from '../core/ai/testbots';
 import type { InputRouter } from '../input/router';
@@ -52,6 +53,8 @@ export interface MatchConfig {
   uniform?: boolean;
   /** How fast the match runs against real time (`SPEEDS`). Without it, `T.pace`. */
   speed?: keyof typeof SPEEDS;
+  /** The first times that something happens the match slows down and says what to do (view/maestro.ts). */
+  clases?: boolean;
   /** Tests: fast forward runs without freezes. */
   fastForward?: boolean;
   /** From the save: the outfit and the level of each family character (the outfit is a different atlas, the level opens the golden celebration and trail). */
@@ -65,7 +68,7 @@ export interface MatchConfig {
 export const RIVAL_FORM: Record<string, FormationId> = { dragon: '1-2-2', tiburon: '2-1-2', buho: '2-2-1', mapache: '2-1-2', family: '2-1-2' };
 export const defaultConfig = (): MatchConfig => ({
   players: 1, controls: ['full', 'full'], chars: ['sophie', 'alana'], squad: [...DEFAULT_SQUAD], difficulty: 'normales', half: 90, seed: (Date.now() & 0xffff) + 1,
-  rival: 'dragon', autoplay: null, ff: 1, cine: 'off', mirror: false,
+  rival: 'dragon', autoplay: null, ff: 1, cine: 'off', mirror: false, clases: true,
 });
 
 /** The squad as it will be used: the five field characters in slot order (6 contra 6, everybody plays). A list of four (old saves) keeps its order
@@ -79,6 +82,7 @@ export const cleanSquad = (s: readonly string[] | undefined): FieldChar[] => {
 export class MatchController {
   readonly m: Match;
   private clock = new StepClock();
+  private entre = new Entre();
   private bots: ReturnType<typeof newBot>[] = [];
 
   constructor(readonly cfg: MatchConfig, private router: InputRouter | null) {
@@ -122,11 +126,14 @@ export class MatchController {
         const f = this.bots.length ? botFrame(this.m, h, this.bots[h.slot]) : this.router ? this.router.frame(h.slot) : null;
         setHumanInput(this.m, h.slot, f);
       }
-      step(this.m);
+      this.entre.guarda(this.m); step(this.m);
       this.router?.endStep();
       for (const e of drainEvents(this.m)) out.push(e);
     }
     return out;
   }
   resetClock(): void { this.clock.reset(); }
+  /** Everybody goes where the picture has to show him, between the last two steps (`suelta` puts them back). Tests that fast forward see the steps as they are. */
+  acomoda(): void { if (this.cfg.ff <= 1 && !this.cfg.fastForward) this.entre.pon(this.m, this.clock.fase); }
+  suelta(): void { this.entre.quita(this.m); }
 }

@@ -7,7 +7,7 @@ import type { Hazard } from './hazards';
 export type Team = 0 | 1;
 export type Role = 'gk' | 'def' | 'mid' | 'fwd';
 export type ControlMode = 'easy' | 'full';
-export type PState = 'idle' | 'run' | 'sprint' | 'jump' | 'kick' | 'slide' | 'bump' | 'stagger' | 'tumble' | 'dizzy' | 'getup' | 'celebrate' | 'sad' | 'dive' | 'hold' | 'special';
+export type PState = 'idle' | 'run' | 'sprint' | 'jump' | 'kick' | 'slide' | 'bump' | 'stagger' | 'tumble' | 'dizzy' | 'getup' | 'celebrate' | 'sad' | 'dive' | 'hold' | 'special' | 'duelo';
 export type KickKind = 'pass' | 'chip' | 'shot' | 'volley' | 'header' | 'chilena' | 'restart' | 'spin';
 export type DifficultyId = 'tranquilos' | 'normales' | 'campeones';
 
@@ -30,7 +30,17 @@ export interface KickPlan {
   dive?: boolean;
 }
 export interface Act {
-  kind: 'kick' | 'slide' | 'bump' | 'stagger' | 'tumble' | 'dizzy' | 'getup' | 'steal' | 'dive' | 'hit' | 'taunt';
+  kind: 'kick' | 'slide' | 'bump' | 'stagger' | 'tumble' | 'dizzy' | 'getup' | 'steal' | 'dive' | 'hit' | 'taunt' | 'toro' | 'frena' | 'junta';
+  /** El amago (lances.ts): a blow, an arm strike or a slide of the AI that is still coming: s it takes to come and who it is for. `va`: it has come. */
+  wind?: number; target?: number; va?: boolean;
+  /** A slide that somebody has already jumped over (he is cheered once). */
+  ole?: boolean;
+  /** A fall: he went over on his face by himself, after a blow at somebody who was no longer there. */
+  bruces?: boolean;
+  /** A body that was sent flying: who did it and the bodies that go down with it, one after the other (la chuza). */
+  tira?: { by: number; team: Team; n: number };
+  /** El toro: the closest he has been to her in this charge. */
+  cerca?: number;
   /** A fall: somebody has already laughed at him (the bar is charged once per fall). */
   taunted?: boolean;
   /** A hit: a punch or a kick (they take turns). `air`: the flying kick of a player who jumped, it lands on whoever it meets before he comes down. */
@@ -39,6 +49,8 @@ export interface Act {
   slip?: boolean;
   /** El codazo: the arm strike on the run. He lunges along (dx, dy) and whoever he meets before it ends goes down. */
   lunge?: boolean;
+  /** The dive of a keeper who goes straight up for a high ball, and where he goes to meet the ball off his line (x). */
+  salto?: boolean; hasta?: number;
   t: number; dur: number; contact?: number; plan?: KickPlan; done?: boolean; dx?: number; dy?: number; sub?: KickKind;
 }
 
@@ -56,6 +68,8 @@ export interface Player {
   shoot: { down: boolean; t: number }; pass: { down: boolean; t: number };
   stats2: { goals: number; assists: number; steals: number; saves: number; shots: number; passes: number; specials: number; spGoals: number; chips: number };
   holdT: number;   // time the owner has kept the ball (keepers release it after a while)
+  /** How a keeper took the ball he has in his hands, for the view: stretched to one side, up in the air, against his chest, off the grass or at the feet of a rival. */
+  agarra?: 'lado' | 'alto' | 'pecho' | 'piso' | 'pies';
   /** AI personality and memory (see ai/brain.ts). Humans do not use it. */
   ai: AIMind;
   baseSpeed: number; aiErr: number; slideRate: number;
@@ -65,6 +79,8 @@ export interface Player {
   containT?: number; slowT?: number;
   /** A button pressed a moment before the ball reaches him, kept until it does (first time shots and passes). */
   buf?: { kind: 'shoot' | 'pass'; until: number } | null;
+  /** A button a person pressed while he was still finishing the last thing he did (or a blink before he lands), obeyed the moment he can. */
+  cola?: { b: 'shoot' | 'pass' | 'jump'; until: number } | null;
   /** The súper patada of Nekketsu: px dribbled without stopping, and until when the flash (the moment to shoot it) lasts. */
   sup?: { run: number; still: number; until: number; last: number } | null;
   /** Hits taken lately (Nekketsu): how many and when the last one was. Three close together knock him out for longer. */
@@ -77,6 +93,14 @@ export interface Player {
   mud?: number; hazT?: number;
   /** His part in the celebration of a goal (celebrate.ts). */
   cele?: Cele | null;
+  /** El rival picado (lances.ts): who he is after once he is on his feet, and since when. */
+  picado?: { quien: number; t: number } | null;
+  /** When he last came down from a jump (hopping without a pause is not the way to be safe, tuning.ts `jump.again`). */
+  aterrizo?: number;
+  /** When he last braced himself against a power (vuelta.ts), for the view. */
+  guardiaT?: number;
+  /** Until when he runs with the wind behind him (he has just danced past somebody). */
+  impulso?: number;
   /** What a person has just told this mate of the AI to do (Nintendo World Cup: "pass!", "shoot!", "get him!"). `to`: who asked. */
   order?: { kind: 'pass' | 'shoot' | 'tackle'; to: number; until: number } | null;
 }
@@ -89,8 +113,12 @@ export interface AIMind {
   threat: boolean; rolled: boolean; armedAtThreat: number; diveT: number; specialAt: number; goalDist: number; wasWanting: boolean; thinkT: number; pathLen: number;
   /** The keeper: when he may go out at the feet of a carrier again, whether he goes at this carrier, and whether he goes for this high ball (each decided once). */
   rushCd?: number; rushOn?: { id: number; t: number; go: boolean }; claimOn?: { t: number; go: boolean };
+  /** The shot that comes at him (the touch it left with): whether he is going to stop it, decided when he throws himself. */
+  suerte?: { t: number; ok: boolean };
   /** The puddle he is coming to, and whether he remembered to stop sprinting before it (hazards.ts). */
   puddle?: { i: number; t: number; careful: boolean };
+  /** When he jumps over the slide that comes at him (lances.ts, he has seen it). */
+  salta?: number;
   /** A run into space behind the last defender (mejora 2): until when, and where to. */
   runUntil?: number; runX?: number; runY?: number;
 }
@@ -102,9 +130,9 @@ export interface SpecialState { kind: SpecialKind; team: Team; shooter: number; 
   charge: SpecialCharge }
 /** The bar of the charge. `slot`: the person who lets it go by pressing Tiro or Especial again (null: nobody, it goes off by itself at the end).
  *  `hit`: where it was let go (in the yellow, in the green, too soon, or never). `p`: the chance of a goal before the bonus of the press. */
-/** `slot`: the person who lets the bar go (null: nobody, it goes off by itself). `def`: the bar is of a rival and the person is the one who
- *  defends: pressing in time helps the keeper instead. */
-export interface SpecialCharge { slot: number | null; def: boolean; hit: 'perfect' | 'good' | 'early' | 'none' | null; p: number; easy: boolean; good: [number, number]; perfect: [number, number] }
+/** `slot`: the person who lets the bar go (null: nobody, it goes off by itself). `def`: the bar is of a rival and there is a person against him: it is a
+ *  warning, and there is time to take it away from him (el corte). `con`: a mate who has pressed in time too (el poder doble). */
+export interface SpecialCharge { slot: number | null; def: boolean; con?: number; hit: 'perfect' | 'good' | 'early' | 'none' | null; p: number; easy: boolean; good: [number, number]; perfect: [number, number] }
 
 /** The scripted flight of a special once it is let go: the ball follows a path chosen by the kind and the result is already decided. */
 export interface Flight {
@@ -112,6 +140,11 @@ export interface Flight {
   x0: number; y0: number; x1: number; y1: number; dived: boolean; targets: number[]; hit: number[];
   /** Px above the ground the ball was struck at (a header, a kick in the air): it comes down from there in the first third of the flight. */
   z0?: number;
+  /** How many times it has been sent back (vuelta.ts), whether a rival of the AI has already had his try at it, whether the keeper has already had his moment
+   *  (and keeps the ball), and the mate whose power goes with it (el poder doble). */
+  n?: number; tried?: boolean; tapado?: boolean; suyo?: boolean; con?: number;
+  /** How much of the way it does when somebody stops it before the end (0 to 1): what was going in ends in the hands of the keeper. */
+  fin?: number;
 }
 /** The state of a penalty shootout (GAME_DESIGN section 11): who kicks, the step of the kick and the result already rolled. */
 export interface Pen {
@@ -120,6 +153,8 @@ export interface Pen {
   aimZ: number; shotZ: number; decisive: 'win' | 'last' | null; aiZ?: number; aim: { zone: number; y: number };
   /** Practice with Thor: only the family kicks, kick after kick, nobody wins (the goals are counted in `m.data.penGoals`). */ practice?: boolean;
   shooter: number; keeper: number; outcome: 'goal' | 'saved' | 'miss' | 'post' | null; shotY: number; diveY: number; winner: Team | null; seed: number; aiAt?: number; aiY?: number;
+  /** Somebody with a pad on the side of the keeper: the post he goes for (-1 the one with the smaller y, 1 the other, 0 he has not chosen), and until when the shooter aims at the wrong one to fool him. */
+  lado?: -1 | 0 | 1; amago?: number;
 }
 export type BallState = 'owned' | 'free' | 'held' | 'dead' | 'scripted';
 export interface Ball {
@@ -133,6 +168,11 @@ export interface Ball {
   /** The kick that sent it flying, for the view (the ball of a spinning kick does not look like the ball of a pass): what and when. */
   kick?: { kind: string; t: number };
 }
+
+/** `n`: how many in a row; `t`: match time of the last one; `max`: the longest of the match. */
+export interface Racha { n: number; t: number; max: number }
+/** Two boots on the same ball: `a` had it, `b` went for it. `n`: how much each has pushed; `x`, `y`: where the ball is squeezed; `dir`: the side of `b` seen from `a`. */
+export interface Duelo { a: number; b: number; n: [number, number]; t: number; dur: number; x: number; y: number; dir: 1 | -1 }
 
 export type Phase = 'kickoff' | 'play' | 'restart' | 'goal' | 'halftime' | 'penalties' | 'over';
 export type RestartKind = 'kickoff' | 'throwin' | 'goalkick' | 'corner';
@@ -156,6 +196,10 @@ export interface Match {
   hazards: Hazard[];
   /** Sangre caliente: until when (match time) each team burns. */
   fury: [number, number];
+  /** La racha: good things a team with a person does one after the other, and when the last one was (lances.ts). */
+  racha: [Racha, Racha];
+  /** El choque: two boots on the same ball, and whoever hammers more takes it (lances.ts). */
+  duelo: Duelo | null;
   /** A knockout match (the Cup): a tie goes to a golden goal and then to penalties. */
   knockout: boolean; training: boolean; golden: boolean; pen: Pen | null; penWinner: Team | null; cine: 'full' | 'short' | 'off'; specialsUsed: [number, number];
   lastPass: { from: number; to: number; t: number; team: Team; done?: boolean } | null;

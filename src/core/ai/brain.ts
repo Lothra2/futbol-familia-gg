@@ -61,6 +61,8 @@ export const newMind = (): AIMind => ({
 export function aiInput(m: Match, p: Player, humanize = false): InputFrame {
   if (p.role === 'gk') return keeperThink(m, p);
   const A = p.ai;
+  // a slide comes at him and he has seen it: he jumps
+  if (A.salta && m.t >= A.salta) { const en = m.t - A.salta < 0.15; A.salta = 0; if (en && p.z <= 0 && !p.act) return { ...A.held, shoot: false, pass: false, jumpPressed: true }; }
   if (A.holdLeft > 0) {
     A.holdLeft -= DT;
     const on = A.holdLeft > 0;

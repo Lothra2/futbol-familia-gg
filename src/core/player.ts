@@ -5,7 +5,9 @@ import type { Match, Player } from './state';
 import { furyOn, handleInput, playerById, updateAct } from './actions';
 import { emit } from './events';
 
-const LOCKED = new Set(['stagger', 'tumble', 'dizzy', 'getup', 'celebrate', 'sad', 'hold', 'special']);
+const LOCKED = new Set(['stagger', 'tumble', 'dizzy', 'getup', 'celebrate', 'sad', 'hold', 'special', 'duelo']);
+/** What he can be finishing while the next button waits its turn. */
+const ENCOLA = new Set(['kick', 'bump', 'hit', 'steal', 'slide', 'getup']);
 const approach = (v: number, t: number, d: number): number => (v < t ? Math.min(t, v + d) : Math.max(t, v - d));
 
 export const isLocked = (p: Player): boolean => LOCKED.has(p.state);
@@ -40,6 +42,10 @@ export function updatePlayer(m: Match, p: Player, dt: number, live: boolean): vo
     if (a.dur > min) { a.dur = Math.max(min, a.dur - T.mash.cut); p.immuneT = Math.max(0, a.dur - a.t) + 0.4; emit(m, 'mash', p.x, p.y, 0, p.id); }
   }
 
+  // a person who presses the next button a moment too soon is not ignored: it waits for him to finish (or to land)
+  if (live && p.control === 'human' && (inp.shootPressed || inp.passPressed || inp.jumpPressed) && (p.act ? ENCOLA.has(p.act.kind) && p.act.dur - p.act.t < T.mando.cola : inp.jumpPressed && (p.z > 0 || p.cd.jump > 0)))
+    p.cola = { b: inp.jumpPressed ? 'jump' : inp.shootPressed ? 'shoot' : 'pass', until: m.t + T.mando.cola };
+
   // actions in progress (kicks, slides, falls) drive the player; otherwise input may start one
   let moveScale = 1, override: { vx: number; vy: number } | null = null;
   if (p.act) { const r = updateAct(m, p, dt); moveScale = r.moveScale; override = r.override; }
@@ -52,7 +58,7 @@ export function updatePlayer(m: Match, p: Player, dt: number, live: boolean): vo
     if (p.z <= 0) {
       // a player thrown hard bounces once off the ground (Nekketsu), when he is going to stay down long enough for it
       if (p.act?.kind === 'tumble' && !p.act.done && p.vz < -T.fly.bounceMin && p.act.dur - p.act.t > 0.3) { p.act.done = true; p.vz = -p.vz * T.fly.bounce; p.z = 0.1; emit(m, 'thud', p.x, p.y, 0, p.id, p.vz); }
-      else { p.z = 0; p.vz = 0; if (!p.act) p.cd.jump = T.jump.cd; }
+      else { p.z = 0; p.vz = 0; if (!p.act) { p.cd.jump = m.t - (p.aterrizo ?? -9) < 1 ? T.jump.again : T.jump.cd; p.aterrizo = m.t; } }
     }
   }
 
@@ -84,7 +90,7 @@ export function updatePlayer(m: Match, p: Player, dt: number, live: boolean): vo
     const mag = Math.hypot(mx, my);
     if (mag > 1) { mx /= mag; my /= mag; }
     sprinting = wantSprint && mag > 0.2;
-    const speed = p.stats.run * (sprinting ? p.stats.sprint : 1) * (hasBall(m, p) ? T.carrySpeed * (jumping ? T.jump.carry : 1) : 1) * p.speedMult * moveScale * (containing ? T.contain.speed : 1) * (p.slowT ? T.contain.slow : 1) * (furyOn(m, p.team) ? T.fury.speed : 1) * (p.mud ?? 1);
+    const speed = p.stats.run * (sprinting ? p.stats.sprint : 1) * (hasBall(m, p) ? T.carrySpeed * (jumping ? T.jump.carry : 1) : 1) * p.speedMult * moveScale * (containing ? T.contain.speed : 1) * (p.slowT ? T.contain.slow : 1) * (furyOn(m, p.team) ? T.fury.speed : 1) * ((p.impulso ?? 0) > m.t ? T.ole.boost : 1) * (p.mud ?? 1);
     tvx = mx * speed; tvy = my * speed * T.yFactor;
     if (Math.abs(mx) > 0.2) p.facing = mx > 0 ? 1 : -1;
     if (mag > 0.2) { const n = Math.hypot(mx, my); p.dirX = mx / n; p.dirY = my / n; }

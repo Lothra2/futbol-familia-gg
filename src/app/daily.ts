@@ -4,6 +4,7 @@ import { levelForXp } from '../save/save';
 import type { Match } from '../core/state';
 import type { MatchConfig } from './controller';
 import { PRIZES } from './progress';
+import { lances } from '../core/lances';
 
 /** What a match tells about one challenge. */
 interface Ctx { m: Match; cfg: MatchConfig; won: boolean; conceded: number; goals: number }
@@ -25,6 +26,10 @@ export const POOL: DailyDef[] = [
   { id: 'pases', text: 'Haz 15 pases', need: 15, measure: (c) => sum(c.m, (s) => s.passes) },
   { id: 'altos', text: 'Haz 3 pases altos', need: 3, measure: (c) => sum(c.m, (s) => s.chips) },
   { id: 'jugar', text: 'Juega 2 partidos', need: 2, measure: () => 1 },
+  { id: 'ole', text: 'Haz 2 ¡OLÉ! saltando un golpe', need: 2, measure: (c) => lances(c.m, 'ole', 0) },
+  { id: 'devuelta', text: 'Devuelve o tapa a tiempo un poder', need: 1, measure: (c) => lances(c.m, 'vuelta', 0) + lances(c.m, 'tapa', 0) },
+  { id: 'chuza', text: 'Tumba a dos rivales de un golpe', need: 1, measure: (c) => lances(c.m, 'chuza', 0) },
+  { id: 'racha', text: 'Llega a una racha de 4', need: 1, measure: (c) => (c.m.racha[0].max >= 4 ? 1 : 0) },
   ...(['tiburon', 'buho', 'mapache', 'dragon'] as const).map((sp) => ({ id: `gana_${sp}`, text: `Gánale a ${TEAM[sp]}`, need: 1, measure: (c: Ctx) => (c.won && c.cfg.rival === sp ? 1 : 0) })),
 ];
 export const BONUS_XP = 20, ALL_BONUS_XP = 30;

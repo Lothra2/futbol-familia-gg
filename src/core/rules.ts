@@ -5,6 +5,7 @@ import { CENTER, ESCAPE, GOAL, MID, PITCH, SY, attackDir, goalX, ownGoalX, slotP
 import { emit } from './events';
 import { addBar } from './specials';
 import { startPenalties } from './penalties';
+import { sparring } from './dojo';
 import { choosePass, playerById, restartKick } from './actions';
 import { emptyInput } from './types';
 import type { Match, Player, Restart, RestartKind, Team } from './state';
@@ -35,7 +36,7 @@ export function tidyCones(m: Match, dt: number): void {
   let i = 0;
   for (const p of m.players) if (p.team === 1 && p.role !== 'gk') {
     const [hx, hy] = CONES[i++ % 4], d = Math.hypot(hx - p.x, hy - p.y);
-    if (d < 0.5 || p.z > 0 || p.act || (p.state !== 'idle' && p.state !== 'run')) continue;
+    if (d < 0.5 || p.z > 0 || p.act || p.id === sparring(m) || (p.state !== 'idle' && p.state !== 'run')) continue;
     const k = Math.min(1, (90 * dt) / d);
     p.x += (hx - p.x) * k; p.y += (hy - p.y) * k; p.facing = hx >= p.x ? 1 : -1;
   }
@@ -136,7 +137,11 @@ function goalScored(m: Match, team: Team): void {
   addBar(m, other(team), T.bar.conceded);
   m.phase = 'goal'; m.phaseT = 0; m.data.skipGoal = false; m.data.celeAt = -99;
   emit(m, 'goal', b.x, b.y, b.z, scorer ?? undefined, team);
-  for (const p of m.players) { p.state = p.team === team ? 'celebrate' : 'sad'; p.act = null; p.vx = p.vy = 0; }
+  for (const p of m.players) {
+    // (the keeper who was in the air finishes his fall: he does not stop dead)
+    const cae = p.team !== team && (p.act?.kind === 'dive' || p.act?.kind === 'tumble');
+    p.state = p.team === team ? 'celebrate' : 'sad'; p.stateT = 0; p.act = null; if (!cae) p.vx = p.vy = 0;
+  }
   startCelebration(m, team, last && last.team === team ? scorer : null);
 }
 
@@ -184,7 +189,10 @@ function stepRestart(m: Match, dt: number): void {
   if (r.t <= dt && r.kind !== 'kickoff') {
     const d = Math.hypot(t.x - r.x, t.y - r.y);
     if (d > T.restart.teleport) emit(m, 'zas', r.x, r.y, 0, t.id);
-    t.x = r.x; t.y = r.y; t.vx = t.vy = 0;
+    // (whoever kicks from his goal stands behind the ball: Thor with his paws on it)
+    t.x = r.x - (r.kind === 'goalkick' ? attackDir(r.team) * (t.charId === 'thor' ? 12 : 8) : 0); t.y = r.y; t.vx = t.vy = 0;
+    // (and whatever he was doing is over: a keeper who had thrown himself is on his feet)
+    t.act = null; t.state = 'idle'; t.stateT = 0; t.z = t.vz = 0;
     t.facing = attackDir(r.team); t.dirX = t.facing; t.dirY = 0;
     // a corner cuts to the box, as Nintendo World Cup does: the pitch is too long to walk there before the kick, so whoever waits
     // for the cross and whoever marks him are already in their places when the whistle blows

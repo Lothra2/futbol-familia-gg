@@ -126,4 +126,34 @@ describe('penales y gol de oro (B25)', () => {
     expect(high.goal).toBeGreaterThan(low.goal - 10);               // the top corner is at least as good as the low one
     expect(over.miss).toBeGreaterThan(high.miss + 20);              // all the way up often goes over the bar
   });
+  it('cuando patea el rival una persona elige el palo: si acierta casi siempre ataja, si no nunca, y sin elegir va donde quiere', () => {
+    const run = (elige: 'bien' | 'mal' | 'nada', difficulty: 'tranquilos' | 'campeones' = 'tranquilos'): { atajadas: number; dentro: number; amagos: number } => {
+      let atajadas = 0, dentro = 0, amagos = 0;
+      for (let s = 1; s <= 120; s++) {
+        const m = createMatch({ seed: s, ai: 'none', difficulty, knockout: true, skipKickoff: true, firstKick: 0, humans: [{ team: 0, slot: 4, humanSlot: 0, controls: 'full' }] });
+        startPenalties(m); expect(m.pen!.turn).toBe(1); while (m.pen!.step !== 'aim') step(m);
+        if (m.pen!.amago) amagos++;
+        // the rival kicks to the left of the pitch: on the screen the post of the greater y is on the left
+        const palo = Math.sign(m.pen!.aiY! - MID), mx = elige === 'nada' ? 0 : (elige === 'bien' ? -palo : palo) * 0.8;
+        while (m.pen!.step === 'aim') { setHumanInput(m, 0, inp({ mx })); step(m); }
+        if (elige !== 'nada') { expect(m.pen!.lado).toBe(elige === 'bien' ? palo : -palo); expect(Math.sign(m.pen!.diveY - MID)).toBe(m.pen!.lado); }
+        if (m.pen!.outcome === 'saved') atajadas++; if (m.pen!.outcome === 'saved' || m.pen!.outcome === 'goal') dentro++;
+      }
+      return { atajadas, dentro, amagos };
+    };
+    const bien = run('bien'), mal = run('mal'), nada = run('nada'), duro = run('bien', 'campeones');
+    expect(bien.atajadas / bien.dentro).toBeGreaterThan(0.6); expect(mal.atajadas).toBe(0); expect(nada.atajadas / nada.dentro).toBeGreaterThan(0.1); expect(nada.atajadas / nada.dentro).toBeLessThan(0.5);
+    // the easy rivals never fake, the hard ones do it about half of the times
+    expect(bien.amagos).toBe(0); expect(duro.amagos).toBeGreaterThan(40); expect(duro.amagos).toBeLessThan(90);
+  });
+  it('con amago la mira del rival va primero al otro palo y cambia antes de patear', () => {
+    let vistos = 0;
+    for (let s = 1; s <= 60 && vistos < 8; s++) {
+      const m = createMatch({ seed: s, ai: 'none', difficulty: 'campeones', knockout: true, skipKickoff: true, firstKick: 0, humans: [{ team: 0, slot: 4, humanSlot: 0, controls: 'full' }] });
+      startPenalties(m); while (m.pen!.step !== 'aim') step(m); if (!m.pen!.amago) continue; vistos++; const palo = Math.sign(m.pen!.aiY! - MID); let otro = false;
+      while (m.pen!.step === 'aim') { step(m); if (m.pen!.step === 'aim' && Math.sign(m.pen!.aimY - MID) === -palo && Math.abs(m.pen!.aimY - MID) > 8) otro = true; }
+      expect(otro, `semilla ${s}`).toBe(true); expect(Math.sign(m.pen!.aimY - MID)).toBe(palo);
+    }
+    expect(vistos).toBe(8);
+  });
 });

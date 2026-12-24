@@ -74,6 +74,11 @@ function setupKick(m: Match): void {
   Object.assign(m.ball, { x: sp.x, y: sp.y, z: 0, vx: 0, vy: 0, vz: 0, state: 'scripted', owner: null, inNet: false, scored: null });
 }
 
+/** The person who keeps the goal for the team of the keeper, if there is one: he chooses a post with the stick. */
+export const arquero = (m: Match): Match['humans'][number] | undefined => (m.pen && !m.pen.practice ? m.humans.find((h) => h.team === other(m.pen!.turn)) : undefined);
+/** How often a rival aims at one post and goes for the other when a person keeps the goal, and how long before the kick he changes his mind. */
+const AMAGO = { tranquilos: [0, 0], normales: [0.35, 0.55], campeones: [0.55, 0.4] } as const;
+
 /** Rolls the result of the kick the moment it leaves the foot (the view only shows it). `aimZ` is the height the shooter aims at, 0 the grass and 1 the crossbar. */
 function resolveKick(m: Match, shotY: number, aimZ: number, err: number, easy: boolean): void {
   const pen = m.pen!, keeper = m.players.find((p) => p.id === pen.keeper)!;
@@ -86,8 +91,8 @@ function resolveKick(m: Match, shotY: number, aimZ: number, err: number, easy: b
   const half = (GOAL.y1 - GOAL.y0) / 2;
   const off = Math.abs(y - MID) - half;                                  // beyond the posts
   const zone = (v: number): number => (v < MID - half / 3 ? 0 : v > MID + half / 3 ? 2 : 1);
-  // the keeper guesses a side: the sides more often than the middle
-  const r = m.rng.next(), dz = r < 0.4 ? 0 : r < 0.8 ? 2 : 1;
+  // the keeper guesses a side: the sides more often than the middle. If a person keeps the goal and has chosen a post, he goes there
+  const lado = arquero(m) ? pen.lado ?? 0 : 0, r = m.rng.next(), dz = lado ? 1 + lado : r < 0.4 ? 0 : r < 0.8 ? 2 : 1;
   pen.diveY = dz === 0 ? MID - half * 0.7 : dz === 2 ? MID + half * 0.7 : MID;
   const skill = skillOf(keeper) * (m.difficulty === 'tranquilos' && keeper.team === 1 ? 0.8 : m.difficulty === 'campeones' && keeper.team === 1 ? 1.1 : 1);
   // a high shot into the corner is harder to reach (the top corner), a low one is not
@@ -95,8 +100,8 @@ function resolveKick(m: Match, shotY: number, aimZ: number, err: number, easy: b
   if (off > 0) pen.outcome = off < 3 ? 'post' : 'miss';
   else if (z > GOAL.bar + 3) pen.outcome = 'miss';                      // over the bar
   else if (Math.abs(z - GOAL.bar) < 3 || Math.abs(Math.abs(y - MID) - half) < 2.5) pen.outcome = 'post';
-  else if (dz === zone(y)) pen.outcome = m.rng.chance(clamp(skill * reach * (dz === 1 ? 0.95 : 0.62), 0, 0.95)) ? 'saved' : 'goal';
-  else pen.outcome = m.rng.chance(0.12 * skill) ? 'saved' : 'goal';
+  else if (dz === zone(y)) pen.outcome = m.rng.chance(clamp(skill * reach * (dz === 1 || lado ? 0.95 : 0.62), 0, 0.95)) ? 'saved' : 'goal';   // (who guesses it himself has earned it)
+  else pen.outcome = m.rng.chance(0.12 * skill) && !lado ? 'saved' : 'goal';
 }
 
 /** One step of the shootout. */
@@ -107,9 +112,13 @@ export function stepPenalties(m: Match, dt: number): void {
   const shooter = m.players.find((p) => p.id === pen.shooter)!, keeper = m.players.find((p) => p.id === pen.keeper)!, t = pen.turn, dir = attackDir(t), sp = spot(t);
   const human = m.humans.find((h) => m.players.find((p) => p.id === h.id)?.team === t) ?? m.humans.find((h) => h.team === t);
   if (pen.step === 'ready') {
-    if (pen.t >= PEN.ready) { pen.step = 'aim'; pen.t = 0; pen.aiAt = m.rng.range(PEN.aiAimMin, PEN.aiAimMax); pen.aiY = MID + (m.rng.chance(0.5) ? -1 : 1) * m.rng.range(12, 33); pen.aiZ = m.rng.range(0.15, 0.85); }
+    if (pen.t >= PEN.ready) { pen.step = 'aim'; pen.t = 0; pen.aiAt = m.rng.range(PEN.aiAimMin, PEN.aiAimMax); pen.aiY = MID + (m.rng.chance(0.5) ? -1 : 1) * m.rng.range(12, 33); pen.aiZ = m.rng.range(0.15, 0.85);
+      // against a person he sometimes looks at the other post first
+      const [veces, antes] = AMAGO[m.difficulty]; pen.lado = 0; pen.amago = !human && arquero(m) && m.rng.chance(veces) ? pen.aiAt - antes : 0; }
   } else if (pen.step === 'aim') {
     let fire = false;
+    // the person of the other side holds the stick towards a post (left and right as he sees them)
+    { const g = arquero(m), mx = g ? m.hin[g.slot]?.mx ?? 0 : 0; pen.lado = Math.abs(mx) > 0.35 ? ((Math.sign(mx) * (t === 0 ? 1 : -1)) as -1 | 1) : 0; }
     if (human) {
       const f = m.hin[human.slot];
       // seen from behind the shooter the stick works like the screen: left and right move the aim along the goal, up and down raise it or lower it.
@@ -119,7 +128,7 @@ export function stepPenalties(m: Match, dt: number): void {
       pen.aimZ += (clamp(0.4 - my * 0.6, 0.05, 1) - pen.aimZ) * Math.min(1, 10 * dt);
       fire = !!f && (f.shootPressed || f.passPressed);
       if (pen.t >= PEN.aimAuto && !pen.practice) fire = true;   // no time limit in practice
-    } else { pen.aimY = pen.aimY + (pen.aiY! - pen.aimY) * Math.min(1, 6 * dt); pen.aimZ = pen.aimZ + (pen.aiZ! - pen.aimZ) * Math.min(1, 6 * dt); if (pen.t >= pen.aiAt!) fire = true; }
+    } else { const y = pen.t < (pen.amago ?? 0) ? MID * 2 - pen.aiY! : pen.aiY!; pen.aimY = pen.aimY + (y - pen.aimY) * Math.min(1, (pen.amago ? 9 : 6) * dt); pen.aimZ = pen.aimZ + (pen.aiZ! - pen.aimZ) * Math.min(1, 6 * dt); if (pen.t >= pen.aiAt!) fire = true; }
     if (fire) {
       const err = human ? (human.controls === 'easy' ? 2 : 4) : (t === 1 ? ({ tranquilos: 9, normales: 5, campeones: 3 }[m.difficulty]) : 6);
       resolveKick(m, pen.aimY, pen.aimZ, err, !!human && human.controls === 'easy');

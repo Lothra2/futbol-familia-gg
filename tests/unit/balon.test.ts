@@ -91,8 +91,8 @@ describe('el set de movimientos del balón', () => {
       expect(look.pals.length).toBeGreaterThan(0);
     }
   });
-  it('los poderes cambian de forma en el vuelo: el cañonazo se hincha y sale como bala, las estrellas se abren en tres, la picada baja como aguja', () => {
-    expect(moveOfPower('canonazo', 0.05, false)).toBe('gigante'); expect(moveOfPower('canonazo', 0.4, false)).toBe('bala');
+  it('los poderes cambian de forma en el vuelo: el cañonazo es una bala desde que sale (la salida se queda congelada en pantalla), las estrellas se abren en tres, la picada baja como aguja', () => {
+    expect(moveOfPower('canonazo', 0.05, false)).toBe('bala'); expect(moveOfPower('canonazo', 0.4, false)).toBe('bala');
     expect(lookOfPower('estrellas', 9, 1, 0, 0.05, 0.05, false).twins).toBeFalsy(); expect(lookOfPower('estrellas', 9, 1, 0, 0.5, 0.5, false).twins).toBe(true);
     expect(moveOfPower('picada', 0.4, false)).toBe('bumeran'); expect(moveOfPower('picada', 1.2, true)).toBe('aguja');
   });

@@ -3,6 +3,7 @@ import { etaTo } from './ai/predict';
 import { DIFFICULTY, MATES, T } from './tuning';
 import { DT } from './step';
 import { aerialZone } from './actions';
+import { enCamino } from './vuelta';
 import { attackDir, ownGoalX } from './field';
 import { emit } from './events';
 import type { HumanCtl, Match, Player } from './state';
@@ -19,6 +20,10 @@ function wanted(m: Match, h: HumanCtl, taken: Set<number>, tap = false): Player 
   if (m.phase === 'goal') return null;
   // the captain (Nekketsu): always the same player
   if (h.fixed) return null;
+  // she is pushing for the ball against a rival (el choque)
+  if (m.duelo && (m.duelo.a === cur.id || m.duelo.b === cur.id)) return null;
+  // the power of a rival is on its way: whoever can put himself in front of it
+  if (m.flight && m.flight.team !== h.team && m.flight.kind !== 'carrera') return enCamino(m, mates, cur);
   // a restart: the human takes the taker (the keeper is always the AI)
   if ((m.phase === 'restart' || m.phase === 'kickoff') && m.restart && m.restart.team === h.team) {
     const t = byId(m, m.restart.taker);

@@ -1,5 +1,4 @@
-// M3 (D10): no frame jumps while running for 40 s of match, and a pose that is not the standing one stays at least 70 ms.
-// Jumps are measured on the sprites of the human's player: the frame index may only move to the next pose of the same loop (or restart it).
+// M3 (D10): no frame jumps while running for 40 s of match: the pose of a loop only moves to the next one (or begins again).
 import { startPreview, launch, openGame } from './lib.mjs';
 const srv = await startPreview();
 const b = await launch();
@@ -9,31 +8,21 @@ const { page, errors, ctx } = await openGame(b, srv.url, 'mode=quick&autoplay&ff
 await page.waitForFunction(() => window.__futbol?.match?.phase === 'play', null, { timeout: 20000 });
 // sample every rendered frame
 await page.evaluate(() => {
-  const s = window.__futbol.scene; window.__rec = { jumps: [], short: [], n: 0 };
-  const last = new Map(), since = new Map();
+  const s = window.__futbol.scene; window.__rec = { jumps: [], loops: 0, n: 0 };
+  const last = new Map();
   s.events.on('postupdate', () => {
-    const now = performance.now(); window.__rec.n++;
+    window.__rec.n++;
     s.views.forEach((v, i) => {
-      const f = Number(v.sprite.frame.name), a = last.get(i), key = v.sprite.texture.key;
-      if (a === undefined) { last.set(i, f); since.set(i, now); return; }
-      if (f !== a) {
-        const metaAnims = v.meta.anims;   // (the texture can be a repainted copy: an outfit, the kit of a kingdom)
-        const find = (n) => Object.values(metaAnims).find((x) => n >= x.start && n < x.start + x.frames);
-        const A = find(a), B = find(f);
-        if (A && B && A === B && A.loop && A.frames > 2) {
-          const d = (f - a + A.frames) % A.frames;
-          if (d !== 1 && d !== 0) window.__rec.jumps.push({ i, from: a, to: f, anim: Object.keys(metaAnims).find((k) => metaAnims[k] === A) });
-        }
-        const held = now - since.get(i);
-        if (A && !A.loop && A.frames === 1 && held < 60) window.__rec.short.push({ i, from: a, to: f, held: Math.round(held) });
-        last.set(i, f); since.set(i, now);
-      }
+      // (the sheets keep each drawing once: what goes in order is the pose of the loop, not the cell)
+      const anims = v.meta.anims, L = v.loops, A = anims[L.anim], f = Number(v.sprite.frame.name), cell = A && (A.seq ? A.seq[L.index] : A.start + L.index), now = { anim: L.anim, i: L.index, en: !!A && A.loop && cell === f }, a = last.get(i); last.set(i, now);
+      if (!a || !a.en || !now.en || a.anim !== now.anim || A.frames <= 2) return;
+      window.__rec.loops++; const d = (now.i - a.i + A.frames) % A.frames; if (d > 1) window.__rec.jumps.push({ i, from: a.i, to: now.i, anim: now.anim });
     });
   });
 });
 await page.waitForTimeout(40000);
-const r = await page.evaluate(() => ({ jumps: window.__rec.jumps, short: window.__rec.short.length, n: window.__rec.n, t: Math.round(window.__futbol.match.t) }));
-ok('40 s de partido corriendo: 0 saltos de cuadro en loops', r.jumps.length === 0, JSON.stringify(r.jumps.slice(0, 5)) + ` frames ${r.n}`);
+const r = await page.evaluate(() => ({ jumps: window.__rec.jumps, loops: window.__rec.loops, n: window.__rec.n, t: Math.round(window.__futbol.match.t) }));
+ok('40 s de partido corriendo: 0 saltos de cuadro en loops', r.jumps.length === 0 && r.loops > 500, JSON.stringify(r.jumps.slice(0, 5)) + ` frames ${r.n}, de carrera ${r.loops}`);
 ok('corrio al menos 25 s de partido', r.t >= 25, `t ${r.t}`);
 ok('sin errores de consola', errors.length === 0, errors.join('|'));
 await b.close(); srv.stop();

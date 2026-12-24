@@ -13,7 +13,7 @@ const me = (page) => page.evaluate(() => { const m = window.__futbol.match, p = 
 const score = (page) => page.evaluate(() => {
   const m = window.__futbol.match, p = m.players.find((q) => q.humanSlot === 0);
   p.x = 840; p.y = 200; Object.assign(m.ball, { state: 'free', owner: null, x: 964, y: 200, z: 5, vx: 0, vy: 0, vz: 0, inNet: true, scored: 0 });
-  m.ball.lastTouch = { team: 0, player: p.id, t: m.t };
+  m.lastPass = null; m.ball.lastTouch = { team: 0, player: p.id, t: m.t };   // (a pass of the kick-off still in the air would give the control to the one who receives it)
 });
 
 // 1. the celebration is played
@@ -30,7 +30,8 @@ const score = (page) => page.evaluate(() => {
   await key(page, 'KeyK'); await page.waitForTimeout(250);
   const w = await me(page); ok('celebración: Pase saluda', w.move === 'wave', JSON.stringify(w));
   await page.waitForTimeout(700);
-  await key(page, 'KeyI'); await page.waitForTimeout(350);
+  // (he jumps by himself when nobody touches anything: then the pose waits for the landing)
+  await key(page, 'KeyI'); await page.waitForFunction(() => window.__futbol.match.players.find((q) => q.humanSlot === 0).cele?.move === 'burla', null, { timeout: 2500, polling: 'raf' }).catch(() => {}); await page.waitForTimeout(120);
   const p3 = await me(page); ok('celebración: Especial posa a la cámara', p3.move === 'burla', JSON.stringify(p3));
   await page.screenshot({ path: 'docs/qa/shots/nk3_celebra_pose.png' });
   await page.waitForTimeout(700);
@@ -56,9 +57,14 @@ const score = (page) => page.evaluate(() => {
   const g = await page.evaluate(() => { const m = window.__futbol.match, sc = window.__futbol.scene, star = m.players.find((q) => q.cele?.role === 'star'); return { moves: m.players.filter((q) => q.team === 0 && q.role !== 'gk').map((q) => q.cele?.move), front: m.players.filter((q) => q.team === 0 && q.role !== 'gk').every((q) => q.dirY === 1), sad: m.players.filter((q) => q.team === 1).every((q) => q.state === 'sad'), camToStar: Math.abs(sc.cameras.main.midPoint.x - star.x) < Math.abs(sc.cameras.main.midPoint.x - m.ball.x) }; });
   ok('gol: todos los de la familia gritan con los brazos arriba, de frente y en su sitio', g.moves.every((v) => v === 'banzai') && g.front && g.sad, JSON.stringify(g));
   await page.screenshot({ path: 'docs/qa/shots/nk3_gol_brazos.png' });
-  await page.waitForSelector('#marcador', { timeout: 6000 });
-  await page.waitForTimeout(700);
-  const bd = await page.evaluate(() => { const c = document.querySelector('#marcador canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let amber = 0, blue = 0; for (let i = 0; i < d.length; i += 4) { if (d[i] > 240 && d[i + 1] > 150 && d[i + 1] < 200 && d[i + 2] < 60) amber++; if (d[i] === 42 && d[i + 1] === 91 && d[i + 2] === 215) blue++; } const r = c.getBoundingClientRect(); const m = window.__futbol.match; return { amber, blue, fits: r.x >= 0 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1, score: m.score.join('-'), t0: m.t }; });
+  await page.waitForSelector('#marcador', { timeout: 8000 });
+  await page.waitForTimeout(500);
+  const ficha = await page.evaluate(() => { const el = document.getElementById('marcador'), c = el.querySelector('canvas'), r = c.getBoundingClientRect(), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let blue = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 2] > d[i] + 40) blue++; return { fase: el.dataset.fase, dice: el.textContent, todo: r.x <= 0 && r.right >= innerWidth - 1 && r.y <= 0 && r.bottom >= innerHeight - 1, azul: blue / (d.length / 4) }; });
+  ok('marcador: primero la cara gigante de quien anotó, a pantalla completa y con el color de su equipo', ficha.fase === 'cartel' && ficha.todo && ficha.azul > 0.4 && /^Gol de .+Familia GG 1, .+ 0\.$/.test(ficha.dice), JSON.stringify(ficha));
+  await page.screenshot({ path: 'docs/qa/shots/nk3_marcador_nombre.png' });
+  await page.waitForFunction(() => document.getElementById('marcador')?.dataset.fase === 'fiesta', null, { timeout: 8000 });
+  await page.waitForTimeout(500);
+  const bd = await page.evaluate(() => { const c = document.querySelector('#marcador canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let amber = 0, blue = 0; for (let i = 0; i < d.length; i += 4) { if (d[i] > 240 && d[i + 1] > 150 && d[i + 1] < 200 && d[i + 2] < 60) amber++; if (d[i] === 42 && d[i + 1] === 91 && d[i + 2] === 215) blue++; } const r = c.getBoundingClientRect(); const m = window.__futbol.match; return { amber, blue, fits: r.x > -2 && r.right <= innerWidth + 2 && r.bottom <= innerHeight + 2, score: m.score.join('-'), t0: m.t }; });
   ok('marcador: tablero con el 1 - 0 en lámparas, la tribuna y la valla del equipo que anotó', bd.amber > 40 && bd.blue > 3000 && bd.fits && bd.score === '1-0', JSON.stringify(bd));
   await page.screenshot({ path: 'docs/qa/shots/nk3_marcador.png' });
   await page.waitForTimeout(400);
@@ -121,23 +127,32 @@ const score = (page) => page.evaluate(() => {
   await ctx.close();
 }
 
-// 4. the VS screen: the trip of the plane, then the crests meet; the pictures load
+// 4. the VS screen: the trip of the plane, then the two captains face to face, the squads, and the doors that open on the match
 for (const [w, h] of [[844, 390], [1280, 720]]) {
   const { page, errors, ctx } = await openGame(b, srv.url, '', { viewport: { width: w, height: h } });
   await page.waitForSelector('#s-title'); await page.evaluate(() => { window.__futbol.store.data.stats.guideSeen = true; });
   await page.click('#s-title'); await page.waitForSelector('#s-main'); await page.click('#s-main [data-act=quick]'); await page.waitForSelector('#s-quick');
   await page.click('#s-quick .go'); await page.waitForSelector('#vs');
-  await page.waitForTimeout(650);
-  // during the trip the middle of the picture has the white of the plane and the squads are not shown yet
-  const trip = await page.evaluate(() => { const c = document.querySelector('#vs canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let white = 0; for (let y = 70; y < 120; y++) for (let x = 90; x < 230; x++) { const i = (y * c.width + x) * 4; if (d[i] > 240 && d[i + 1] > 240 && d[i + 2] > 240) white++; } return { white, met: document.getElementById('vs').classList.contains('met'), teams: getComputedStyle(document.querySelector('#vs .vteams')).visibility }; });
-  ok(`${w}x${h}: VS, primero viaja el avión`, trip.white > 300 && !trip.met && trip.teams === 'hidden', JSON.stringify(trip));
+  await page.waitForTimeout(700);
+  // the picture: how much white there is in the middle, the colour of each edge and how much skin there is on each side
+  const mira = () => page.evaluate(() => {
+    const el = document.getElementById('vs'), c = el.querySelector('canvas'), W = c.width, H = c.height, d = c.getContext('2d').getImageData(0, 0, W, H).data, q = c.getBoundingClientRect(); let blanco = 0, vacio = 0; const lado = [[0, 0, 0], [0, 0, 0]], piel = [0, 0];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, r = d[i], g = d[i + 1], b = d[i + 2]; if (!d[i + 3]) vacio++; if (r > 240 && g > 240 && b > 240 && Math.abs(x - W / 2) < 70 && y > H * 0.44 && y < H * 0.7) blanco++; if (y > H * 0.3 && y < H * 0.6 && (x < 5 || x >= W - 5)) { const l = lado[x < 5 ? 0 : 1]; l[0] += r; l[1] += g; l[2] += b; } if (r > 190 && g > 120 && g < 190 && b > 70 && b < 140 && r - b > 60) piel[x < W / 2 ? 0 : 1]++; }
+    return { blanco, vacio: vacio / (W * H), lado, piel, met: el.classList.contains('met'), abre: el.classList.contains('abre'), llena: q.left <= 0.5 && q.top <= 0.5 && q.right >= innerWidth - 0.5 && q.bottom >= innerHeight - 0.5 };
+  });
+  const trip = await mira();
+  ok(`${w}x${h}: VS, primero viaja el avión, a pantalla completa`, trip.blanco > 900 && !trip.met && trip.llena, JSON.stringify(trip));
   await page.screenshot({ path: `docs/qa/shots/nk3_vs_viaje_${w}.png` });
   await page.waitForFunction(() => document.getElementById('vs')?.classList.contains('met'), null, { timeout: 4000 });
   await page.waitForTimeout(500);
-  const vs = await page.evaluate(() => { const c = document.querySelector('#vs canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; const at = (x, y) => [d[(y * c.width + x) * 4], d[(y * c.width + x) * 4 + 1], d[(y * c.width + x) * 4 + 2]]; let gold = 0; for (let y = 30; y < 150; y++) for (let x = 0; x < c.width; x++) { const [r, g, b] = at(x, y); if (r > 230 && g > 180 && g < 215 && b < 70) gold++; } const r = c.getBoundingClientRect(); return { gold, left: at(10, 100), right: at(310, 100), teams: getComputedStyle(document.querySelector('#vs .vteams')).visibility, fits: r.x >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }; });
-  ok(`${w}x${h}: VS, los dos escudos dorados sobre los rayos de cada equipo`, vs.gold > 1500 && vs.left[2] > vs.left[0] && vs.right[0] > vs.right[2], JSON.stringify(vs));
-  ok(`${w}x${h}: VS, los equipos aparecen al chocar los escudos y todo cabe`, vs.teams === 'visible' && vs.fits, JSON.stringify(vs));
+  const vs = await mira();
+  ok(`${w}x${h}: VS, cada capitán de su lado, con el color de su equipo`, vs.lado[0][2] > vs.lado[0][0] * 1.3 && vs.lado[1][0] > vs.lado[1][2] * 1.3 && vs.piel[0] > 1500 && vs.piel[1] > 1500, JSON.stringify(vs));
+  await page.waitForTimeout(1900);
   await page.screenshot({ path: `docs/qa/shots/nk3_vs_${w}.png` });
+  // with the last blow the match is ready behind, and the two halves open like doors
+  const puertas = await page.waitForFunction(() => { const e = document.getElementById('vs'); return e?.classList.contains('abre') ? { partido: window.__futbol.game.scene.isActive('Match') } : null; }, null, { timeout: 8000, polling: 'raf' }).then((q) => q.jsonValue());
+  await page.waitForFunction(() => !document.getElementById('vs'), null, { timeout: 4000 });
+  ok(`${w}x${h}: VS, las puertas se abren cuando el partido ya está detrás`, puertas.partido && await page.evaluate(() => !!window.__futbol.match), JSON.stringify(puertas));
   ok(`${w}x${h}: VS sin errores (escudos y avión cargados)`, errors.length === 0, errors.join('|'));
   await ctx.close();
 }

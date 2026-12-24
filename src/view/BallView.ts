@@ -3,11 +3,11 @@ import type { Ball, SpecialKind } from '../core/state';
 import { T } from '../core/tuning';
 import { PX, PY, PZ, depthAt, wx, sy } from '../core/proj';
 import { FACING, PAL_BALL, PAL_HOT, paintBall, paintFlame, roll, rotate, tidy, type BallPal, type BallShape, type Mat3 } from './ballart';
-import { KICK_MOVE, lookOf, lookOfPower, type Look } from './ballmoves';
+import { APLASTA_T, GOMA_T, KICK_MOVE, PATADA_T, POWER_COL, goma, lookOf, lookOfPower, patada, type Look } from './ballmoves';
+import { TONOS, tonoDe, type Chispas } from './estela';
 
-/** The colour of the trail each power leaves (the afterimages of the Nekketsu super shots). */
+/** The colour of the afterimages each power leaves (the ones of the Nekketsu super shots). */
 const TRAIL: Record<SpecialKind, number> = { arcoiris: 0xff5e7e, burbuja: 0xbff3ff, canonazo: 0xffffff, estrellas: 0xffe45c, carrera: 0xffffff, relampago: 0xfff08a, llamarada: 0xff8a2a, ola: 0x5ab4ff, picada: 0xfff3b0, hojas: 0x5ddb43 };
-const RAINBOW = [0xff5e7e, 0xffa040, 0xffe45c, 0x5ddb43, 0x5ab4ff, 0xb98cff];
 /** The ball is `BALL_R` px of radius on screen: big against the footballers, like the one of the Nekketsu games. It is painted in a square of `SIZE` px. */
 export const BALL_R = 9;
 const SIZE = 64, KEY = 'ball_live';
@@ -43,8 +43,11 @@ export class BallView {
   private last: { x: number; y: number; z: number; vz: number; touch: number } | null = null;
   private turns = 0;
   private sig = '';
-  /** Flat for a moment after a bounce, wobbling after it hits something, and the kick that sent it (which, how long ago, where on the screen). */
-  private squashT = 0; private wobT = 0; private kickKind = ''; private kickT = 9; private kickAt = { x: 0, y: 0 }; private kickHard = false;
+  /** The last knock it took (a bounce, a post, a pair of hands, the boot that stops it): how long ago, how hard and along which way of the
+   *  screen. And the kick that sent it: which, how long ago, how hard (0 to 1). */
+  private knock = { t: 9, A: 0, ux: 0, uy: 1 }; private kickKind = ''; private kickT = 9; private kickK = 0; private kickHard = false;
+  /** Px from where it is to where it is drawn: before a kick it waits at the tip of the boot, and comes back to its place while it flies. */
+  private off = { x: 0, y: 0 }; private tip: { x: number; y: number } | null = null;
   /** The last screen positions of the ball, for what it leaves behind. */
   private trail: { x: number; y: number }[] = [];
   /** Afterimages of the ball (Nekketsu): copies of the ball itself, fading, in the colours of the power. */
@@ -52,12 +55,21 @@ export class BallView {
   /** The two other balls of the triple ball. */
   private twins: Phaser.GameObjects.Image[] = [];
   private wasKind: SpecialKind | null = null;
-  private powerT = 0;
-  private burst = 0;
+  private powerT = 0; private wasFast = 0;
   /** The replay shows the ball of the recording instead of the live one. */
   setBall(b: Ball): void { this.ball = b; }
   /** The ball hit something hard (a post, the hands of the keeper): it wobbles like jelly for a moment. */
-  wobble(): void { this.wobT = 0.3; }
+  wobble(A = 1): void { const b = this.ball; this.knock = { t: 0, A, ux: Math.abs(b.vx) >= Math.abs(b.vy) ? 1 : 0, uy: Math.abs(b.vx) >= Math.abs(b.vy) ? 0 : 1 }; }
+  /** Where the boot (or the head) that is about to strike it will meet it, on the screen; null when nobody is. `now`: put it there at once. */
+  guide(at: { x: number; y: number } | null, now = false): void { this.tip = at; if (at && now) { const b = this.ball; this.off = { x: at.x - wx(b.x, b.y), y: at.y - (sy(b.y, b.z) - BALL_R + 1) }; } }
+  /** In somebody's hands (the keeper who has caught it, whoever takes a throw-in) or in Thor's jaws: it is drawn exactly there until it leaves them. */
+  manos: { x: number; y: number; atras: boolean } | null = null;
+  /** The dribble: how far into the stride since the last touch (0 to 1), which way he runs and how many px each touch pushes it. */
+  toque: { u: number; ux: number; uy: number; A: number } | null = null; private wasToque = 9;
+  /** Which way of the screen a power that has just left goes (unit): the ball has its shape from the first frame, before it moves. */
+  rumbo: { x: number; y: number } | null = null;
+  /** The stars of the contacts (the match gives it hers). */
+  stars: Chispas | null = null;
   constructor(scene: Phaser.Scene, private ball: Ball) {
     this.tex = scene.textures.exists(KEY) ? scene.textures.get(KEY) as Phaser.Textures.CanvasTexture : scene.textures.createCanvas(KEY, SIZE, SIZE)!;
     this.img = this.tex.getContext().createImageData(SIZE, SIZE);
@@ -82,34 +94,57 @@ export class BallView {
     this.tex.refresh();
   }
 
-  /** `kind`: the power the ball is flying with; `load`: how full the bar of a power that is loading is (0 to 1), or null. */
-  update(kind: SpecialKind | null = null, t = 0, load: number | null = null): void {
-    const b = this.ball, F = 1 / 60;
-    const x = Math.round(wx(b.x, b.y)), gy = Math.round(sy(b.y)), y = Math.round(sy(b.y, b.z) - BALL_R + 1);
+  /** `kind`: the power the ball is flying with; `load`: how full the bar of a power that is loading is (0 to 1), or null, and `carga` which power it
+   *  is; `F`: seconds of the match since the last frame. */
+  update(kind: SpecialKind | null = null, t = 0, load: number | null = null, F = 1 / 60, carga: SpecialKind | null = null): void {
+    const b = this.ball;
+    const X = wx(b.x, b.y), Y = sy(b.y, b.z) - BALL_R + 1, O = this.off;
+    let dx0 = 0, dy0 = 0;
+    if (this.manos) { O.x = this.manos.x - X; O.y = this.manos.y - Y; }
+    else if (this.tip) { O.x += (Math.max(-26, Math.min(26, this.tip.x - X)) - O.x) * 0.34; O.y += (Math.max(-14, Math.min(4, this.tip.y - Y)) - O.y) * 0.34; }
+    else { const k = b.state === 'free' || b.state === 'scripted' ? 0.9 : 0.7; O.x *= k; O.y *= k; if (Math.abs(O.x) + Math.abs(O.y) < 0.8) O.x = O.y = 0; }
+    // the dribble: at every step the boot nudges it on, and he catches up with it
+    const q0 = this.toque;
+    if (q0 && !this.tip && !this.manos && !kind && b.state === 'owned') {
+      const s = Math.sin(Math.PI * q0.u) * q0.A; dx0 = q0.ux * s; dy0 = q0.uy * s * 0.6;
+      if (q0.u < this.wasToque - 0.3 && this.wasToque <= 1 && this.knock.t > 0.2) this.knock = { t: 0, A: 0.2, ux: Math.abs(q0.ux) >= Math.abs(q0.uy) ? 1 : 0, uy: Math.abs(q0.ux) >= Math.abs(q0.uy) ? 0 : 1 };
+      this.wasToque = q0.u;
+    } else this.wasToque = 9;
+    const x = Math.round(X + O.x + dx0), gy = Math.round(sy(b.y) + dy0), y = Math.round(Y + O.y + dy0);
     const k = Math.max(0.5, 0.95 - b.z / 120);
     // it rolls with the ground it covers; a jump of the picture (a restart, the replay) does not turn it
     const L = this.last;
-    let landed = false, kicked = false;
+    let landed = 0, kicked = false;
     if (L) {
       const dx = (b.x - L.x) * PX, dy = (b.y - L.y) * PY, d = Math.hypot(dx, dy);
-      if (d >= 40) this.trail.length = 0;
+      if (d >= 40) { this.trail.length = 0; if (!kind) O.x = O.y = 0; }
       else if (d > 0.05) {
         // faster than a third of the way from one patch to the next per frame it would seem to flicker instead of rolling
         const f = Math.min(1, 0.36 * BALL_R / d);
         this.rot = roll(this.rot, dx * f, dy * f, BALL_R); this.turns++;
         if (this.turns % 240 === 0) this.rot = tidy(this.rot);
       }
-      landed = L.vz < -70 && b.vz >= 0 && b.z < 3 && b.state === 'free';
+      landed = L.vz < -55 && b.vz >= 0 && b.z < 3 && b.state === 'free' ? -L.vz : 0;
       kicked = b.state === 'free' && b.lastTouch.t !== L.touch;
     }
     this.last = { x: b.x, y: b.y, z: b.z, vz: b.vz, touch: b.lastTouch.t };
-    if (landed) this.squashT = 0.1;
-    if (kicked) { this.kickKind = b.kick && b.kick.t === b.lastTouch.t ? b.kick.kind : ''; this.kickT = 0; this.kickAt = { x, y }; this.kickHard = Math.hypot(b.vx, b.vy) > 300; }
-    this.squashT = Math.max(0, this.squashT - F); this.wobT = Math.max(0, this.wobT - F); this.kickT += F;
+    const vsx = b.vx * PX, vsy = b.vy * PY - b.vz * PZ, vs = Math.hypot(vsx, vsy);
+    this.knock.t += F; this.kickT += F;
+    if (landed) this.knock = { t: 0, A: Math.min(1, 0.3 + landed / 330), ux: 0, uy: 1 };
+    // a ball that comes fast and is stopped dead gives a little against the boot
+    if (this.wasFast > 200 && b.state !== 'free' && b.state !== 'scripted') this.knock = { t: 0, A: Math.min(0.9, this.wasFast / 480), ux: 1, uy: 0 };
+    this.wasFast = b.state === 'free' ? vs : 0;
+    if (kicked) {
+      const hard = Math.hypot(b.vx, b.vy);
+      this.kickKind = b.kick && b.kick.t === b.lastTouch.t ? b.kick.kind : ''; this.kickT = 0; this.kickHard = hard > 300; this.kickK = Math.max(0.25, Math.min(1, (hard - 120) / 380)); this.knock.t = 9;
+      // the star of the contact, on the side it was hit from
+      const n = vs || 1, R = hard > 430 ? 20 : hard > 300 ? 15 : 8;
+      this.stars?.salta(x - (vsx / n) * BALL_R, y - (vsy / n) * BALL_R, depthAt(b.y) + 0.7, R, hard > 300 ? TONOS.oro : TONOS.blanco, false, R > 8 ? 0.17 : 0.11, 0.2);
+    }
     this.trail.unshift({ x, y }); if (this.trail.length > 15) this.trail.length = 15;
 
-    this.sprite.setPosition(x, y).setDepth(depthAt(b.y) + 0.5);
-    this.shadow.setPosition(x, gy).setScale(k * 1.2, 1).setDepth(depthAt(b.y) - 0.6);
+    this.sprite.setPosition(x, y).setDepth(depthAt(b.y) + (this.manos?.atras ? -0.5 : 0.5));
+    this.shadow.setPosition(x, gy).setScale(k * 1.2, 1).setDepth(99.66).setVisible(!this.manos);
     const l = b.z > 18 && b.state === 'free' && !kind ? landingOf(b) : null;
     this.land.setVisible(!!l && Math.floor(t * 8) % 2 === 0);
     if (l) this.land.setPosition(Math.round(wx(l.x, l.y)), Math.round(sy(l.y))).setDepth(depthAt(l.y) - 0.7);
@@ -120,10 +155,10 @@ export class BallView {
     let look: Look, ux = 1, uy = 0, tint = 0xffffff;
     if (kind) {
       // a power (Nekketsu): the ball takes its shape
-      if (this.wasKind !== kind) { this.wasKind = kind; this.burst = 0.22; this.powerT = 0; this.trail.length = 1; }
+      if (this.wasKind !== kind) { this.wasKind = kind; this.powerT = 0; this.trail.length = 1; O.x = O.y = 0; }
       this.powerT += F;
       const q = this.trail[Math.min(2, this.trail.length - 1)], n = Math.hypot(x - q.x, y - q.y);
-      if (n >= 0.5) { ux = (x - q.x) / n; uy = (y - q.y) / n; }
+      if (n >= 0.5) { ux = (x - q.x) / n; uy = (y - q.y) / n; } else if (this.rumbo) { ux = this.rumbo.x; uy = this.rumbo.y; }
       const falling = this.trail.length > 3 && y > this.trail[3].y + 3;
       look = lookOfPower(kind, BALL_R, ux, uy, t, this.powerT, falling);
       tint = TRAIL[kind];
@@ -135,15 +170,26 @@ export class BallView {
       if (load !== null) {
         // a power is loading: the ball burns at his feet, beating faster as the bar fills
         look = lookOf('redondo', BALL_R + (Math.sin(t * (18 + 26 * load)) > 0.3 ? 1 : 0), 1, 0, t);   // (its own size, so it does not hide the legs of the one who runs with it)
-        look.pals = [PAL_HOT.blanco, PAL_HOT.fuego, PAL_BALL]; look.spin = 0.25 + 0.5 * load;
+        const c = carga ? lookOfPower(carga, BALL_R, 1, 0, t, 1, false).pals : [PAL_HOT.fuego];
+        look.pals = [PAL_HOT.blanco, c[Math.floor(t * 9) % c.length], PAL_BALL]; look.spin = 0.25 + 0.5 * load;
       }
-      else if (this.squashT > 0) { look = lookOf('tortilla', BALL_R, 0, 1, t); this.sprite.y = y + 2; }
-      else if (this.wobT > 0) { look = lookOf('gelatina', BALL_R, ux, uy, t, 0, this.wobT / 0.3); look.pals = [PAL_BALL]; look.ghosts = 0; }
+      else if (free && this.kickT < (km && km.dur > 0.1 ? APLASTA_T : PATADA_T)) {
+        // flat against the boot, and then off like a drop
+        const q = patada(this.kickT, this.kickK), st = stretchOf(sp);
+        look = lookOf('redondo', BALL_R, ux, uy, t); look.move = 'ovalo'; look.shape = { r: BALL_R, ux, uy, sx: Math.max(q.sx, this.kickT < APLASTA_T ? 0 : st.sx), sy: this.kickT < APLASTA_T ? q.sy : Math.min(q.sy, st.sy), taper: q.taper };
+        if (this.kickHard) { look.pals = this.kickT < 0.1 ? [PAL_HOT.blanco] : [PAL_HOT.blanco, PAL_BALL]; look.ghosts = 3; }
+      }
+      else if (this.knock.t < GOMA_T && this.knock.A > 0) {
+        // rubber: flat against what it hit, long, and round again (on the ground it never leaves the grass)
+        const K = this.knock, q = goma(K.t, K.A);
+        look = lookOf('redondo', BALL_R, K.ux, K.uy, t); look.move = q.a < 1 ? 'tortilla' : 'ovalo'; look.shape = { r: BALL_R, ux: K.ux, uy: K.uy, sx: q.a, sy: q.c };
+        if (K.uy === 1) this.sprite.y = y + Math.round(BALL_R * (1 - q.a));
+      }
       else if (free && km && this.kickT < km.dur && sp >= km.min) look = lookOf(km.move, BALL_R, ux, uy, t, this.kickT);
       else if (free && Math.abs(b.spin) > 0.2 && sp > 150 && Math.abs(ux) > 0.3) look = lookOf('banana', BALL_R, ux, uy, t, 0, Math.sign(b.spin) * Math.sign(ux) * Math.min(1, Math.abs(b.spin) / 1.1));
       else if (free && sp > 1) {
         // an oval along its way when it goes hard, more so for a moment right off the boot
-        const st = stretchOf(sp, this.kickHard && this.kickT < 0.16 ? 0.3 * (1 - this.kickT / 0.16) : 0);
+        const st = stretchOf(sp);
         look = lookOf('redondo', BALL_R, ux, uy, t);
         if (st.sx > 1.03) { look.move = 'ovalo'; look.shape = { r: BALL_R, ux, uy, sx: st.sx, sy: st.sy }; }
         // a shot loaded to the full comes off the boot white hot
@@ -167,13 +213,8 @@ export class BallView {
     });
 
     // ------------------------------------------------------------------ what is drawn round it
-    if (!kind && this.kickHard && this.kickT < 0.1) this.star(g, this.kickAt.x, this.kickAt.y, 6 + this.kickT * 110, 0xffffff, 0xffe45c);
-    if (kind && this.burst > 0) {
-      // the star of impact at the kick: eight spikes in white and the colour of the power
-      const q = this.trail[this.trail.length - 1];
-      this.star(g, q.x, q.y, 26 * (1 - this.burst / 0.22) + 6, 0xffffff, TRAIL[kind]);
-      this.burst = Math.max(0, this.burst - F);
-    }
+    // the streak of a hard shot: the air it cuts, wide at the ball and thin where it came from
+    if (!kind && this.kickHard && this.kickT > APLASTA_T && this.kickT < 0.6 && b.state === 'free' && vs > 260 && this.trail.length > 2) this.streak(g, x, y, ux, uy, Math.min(66, vs * 0.1) * Math.min(1, (0.6 - this.kickT) * 4), BALL_R * 0.8, this.kickKind === 'hard' ? 0xffc24a : 0xbfeaff);
     const r = look.shape.r, tr = this.trail;
     const dot = (cx: number, cy: number, s: number, col: number, a = 1): void => { g.fillStyle(col, Math.max(0, a)).fillRect(Math.round(cx - s / 2), Math.round(cy - s / 2), s, s); };
     switch (look.move) {
@@ -193,9 +234,6 @@ export class BallView {
         for (let i = 3; i < tr.length; i += 2) { const q = tr[i], j = Math.sin(t * 30 + i * 2.1) * 4; dot(q.x + j, q.y - i * 0.6 + j * 0.5, i < 8 ? 3 : 2, i % 4 === 1 ? 0xffe45c : 0xff5e1a, 1 - i / 18); }
         break;
       case 'rayo': {
-        // the bolt it leaves: jagged, yellow with a white core
-        const pts = tr.filter((_, i) => i % 2 === 0).map((q, i) => ({ x: q.x + (i ? Math.sin(i * 12.9898 + Math.floor(t * 20) * 3.1) * 5 : 0), y: q.y + (i ? Math.cos(i * 78.233 + Math.floor(t * 20) * 1.7) * 5 : 0) }));
-        for (const [w, col] of [[4, 0xffd447], [2, 0xffffff]] as const) { g.lineStyle(w, col, 1).beginPath().moveTo(pts[0].x, pts[0].y); for (const q of pts.slice(1)) g.lineTo(q.x, q.y); g.strokePath(); }
         if (Math.floor(t * 20) % 3 === 0) this.star(g, x, y, r + 8, 0xffffff, 0xfff08a);
         break;
       }
@@ -209,15 +247,7 @@ export class BallView {
         for (let i = 2; i < tr.length; i += 3) dot(tr[i].x, tr[i].y, 3, i % 2 ? 0xffffff : 0xfff3b0, 1 - i / 16);
         break;
       case 'disco':
-        if (kind === 'arcoiris') {
-          // the ribbon of the rainbow behind the disc
-          for (let c = 0; c < RAINBOW.length; c++) {
-            const o = (c - 2.5) * 2;
-            g.lineStyle(2, RAINBOW[c], 0.95).beginPath();
-            tr.forEach((q, i) => { const n = tr[Math.min(tr.length - 1, i + 1)], dx = q.x - n.x, dy = q.y - n.y, m = Math.hypot(dx, dy) || 1; const X = q.x - (dy / m) * o, Y = q.y + (dx / m) * o; if (i) g.lineTo(X, Y); else g.moveTo(X, Y); });
-            g.strokePath();
-          }
-        } else for (let i = 2; i < tr.length; i += 3) dot(tr[i].x, tr[i].y, 2, 0xffffff, 0.9 - i / 14);
+        if (!kind) for (let i = 2; i < tr.length; i += 3) dot(tr[i].x, tr[i].y, 2, 0xffffff, 0.9 - i / 14);
         break;
       case 'estrella': case 'triple':
         for (let i = 0; i < 5; i++) {
@@ -255,6 +285,11 @@ export class BallView {
     }
   }
 
+  /** A long thin wedge behind something that goes (ux, uy): the colour outside, white inside. */
+  private streak(g: Phaser.GameObjects.Graphics, x: number, y: number, ux: number, uy: number, len: number, w: number, col: number): void {
+    const px = -uy, py = ux;
+    for (const [k, l, c, a] of [[1, 1, col, 0.55], [0.55, 0.72, 0xffffff, 0.9]] as const) g.fillStyle(c, a).fillTriangle(x + px * w * k, y + py * w * k, x - px * w * k, y - py * w * k, x - ux * len * l, y - uy * len * l);
+  }
   /** The star of an impact (Nekketsu): eight spikes, long and short by turns. */
   private star(g: Phaser.GameObjects.Graphics, x: number, y: number, r: number, c1: number, c2: number): void {
     for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + 0.2, rr = i % 2 ? r * 0.7 : r; g.lineStyle(i % 2 ? 2 : 3, i % 2 ? c1 : c2, 1).lineBetween(x + Math.cos(a) * rr * 0.35, y + Math.sin(a) * rr * 0.35, x + Math.cos(a) * rr, y + Math.sin(a) * rr); }

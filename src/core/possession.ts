@@ -2,10 +2,11 @@ import { T } from './tuning';
 import { ESCAPE, ownGoalX } from './field';
 import { addBar } from './specials';
 import { emit } from './events';
-import { checkBump, dropBall, knockDown, playerById, setTouch } from './actions';
+import { checkBump, dropBall, holdBall, knockDown, playerById, setTouch } from './actions';
+import { rompe, suma } from './lances';
 import type { Match, Player } from './state';
 
-const NO_CONTROL = new Set(['stagger', 'tumble', 'dizzy', 'getup', 'celebrate', 'sad', 'slide', 'dive', 'hold', 'special']);
+const NO_CONTROL = new Set(['stagger', 'tumble', 'dizzy', 'getup', 'celebrate', 'sad', 'slide', 'dive', 'hold', 'special', 'duelo']);
 const isEasy = (p: Player): boolean => p.control === 'human' && p.controls === 'easy';
 
 /** Who gets a free ball, who loses it, and where the ball sits while it is carried (GAME_DESIGN 6.3). */
@@ -16,15 +17,15 @@ export function updatePossession(m: Match, dt: number): void {
     const k = playerById(m, b.owner);
     if (!k) { b.state = 'free'; b.owner = null; return; }
     k.holdT += dt;
-    // in the hands of a keeper, or in the mouth of Thor (lower and further in front of him)
-    const dog = k.charId === 'thor';
-    b.x = k.x + k.dirX * (dog ? 13 : 6); b.y = k.y; b.z = dog ? 6 : 14; b.vx = b.vy = b.vz = 0;
+    // in the hands of a keeper, or under the paws of Thor (lower and further in front of him): always on the side of the pitch, wherever he looks
+    const dog = k.charId === 'thor', inward = k.team === 0 ? 1 : -1;
+    b.x = k.x + inward * (dog ? 13 : 6); b.y = k.y; b.z = k.z + (dog ? 6 : 14); b.vx = b.vy = b.vz = 0;
     return;
   }
   if (m.phase === 'play') for (const p of m.players) checkBump(m, p);
   if (b.owner !== null) {
     const ow = playerById(m, b.owner);
-    if (ow && m.data.holdTeam !== ow.team) { m.data.holdTeam = ow.team; m.data.holdSince = m.t; }
+    if (ow && m.data.holdTeam !== ow.team) { m.data.holdTeam = ow.team; m.data.holdSince = m.t; rompe(m, ow.team === 0 ? 1 : 0); }
   }
   if (b.state === 'owned') {
     const o = playerById(m, b.owner);
@@ -89,10 +90,9 @@ function tryControl(m: Match): void {
     return;
   }
   const lp = m.lastPass;
-  if (lp && !lp.done && lp.to === best.id && lp.team === best.team) { lp.done = true; addBar(m, best.team, T.bar.pass); }
+  if (lp && !lp.done && lp.to === best.id && lp.team === best.team) { lp.done = true; addBar(m, best.team, T.bar.pass); suma(m, best, best.control === 'human' || playerById(m, lp.from)?.control === 'human'); }
   if (best.role === 'gk' && Math.abs(b.x - ownGoalX(best.team)) < T.gk.area) {
-    b.state = 'held'; b.owner = best.id; b.vx = b.vy = b.vz = 0; best.state = 'hold'; best.immuneT = 99; best.holdT = 0; best.ai.armedAt = 0; best.vx = best.vy = 0;
-    setTouch(m, best); emit(m, 'catch', b.x, b.y, 0, best.id);
+    holdBall(m, best); emit(m, 'catch', b.x, b.y, 0, best.id);
     return;
   }
   b.state = 'owned'; b.owner = best.id; b.inNet = false; best.immuneT = T.immune; best.holdT = 0;

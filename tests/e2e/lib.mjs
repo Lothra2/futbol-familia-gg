@@ -11,7 +11,8 @@ export function chromePath() {
   throw new Error('Chromium not found in ' + base);
 }
 
-export async function startPreview(port = 4173) {
+/** Each suite has its own server: run.mjs gives every one that runs at the same time a port of its own. */
+export async function startPreview(port = Number(process.env.E2E_PORT) || 4173) {
   const p = spawn('npx', ['vite', 'preview', '--port', String(port), '--strictPort'], { stdio: 'ignore' });
   for (let i = 0; i < 50; i++) {
     try { const r = await fetch(`http://localhost:${port}/`); if (r.ok) return { url: `http://localhost:${port}/`, stop: () => p.kill() }; } catch {}
@@ -33,6 +34,7 @@ export async function openGame(browser, url, query = '', ctxOpts = {}, initScrip
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
   page.on('requestfailed', (r) => errors.push('requestfailed: ' + r.url()));
   page.on('response', (r) => { if (r.status() >= 400) errors.push(`http ${r.status()}: ${r.url()}`); });
-  await page.goto(url + (query ? '?' + query : ''));
+  // (the opening before the title has its own suite, intro.mjs)
+  await page.goto(`${url}?${query}${/(^|&)intro=/.test(query) ? '' : `${query ? '&' : ''}intro=off`}`);
   return { ctx, page, errors };
 }

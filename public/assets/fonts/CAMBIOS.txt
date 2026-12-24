@@ -1,0 +1,5 @@
+Pixelify Sans (Copyright 2021 The Pixelify Sans Project Authors, https://github.com/eifetx/Pixelify-Sans)
+SIL Open Font License 1.1 (OFL.txt).
+
+Changed version: the signs B C E G Z e j 2 3 5 7 are redrawn so that they are easier to tell apart in small sizes.
+The change is made by tools/letras_claras.py. This version goes out under the same licence.

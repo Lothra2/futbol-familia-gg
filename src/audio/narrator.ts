@@ -4,7 +4,7 @@ import { T_ES } from '../data/text.es';
 import { KIND_INDEX } from '../core/specials';
 
 /** Priority of each line: a goal cuts whatever is being said, a small remark never cuts a bigger one. */
-const PRIO: Record<string, number> = { goal: 3, final: 4, special: 2, save: 2, golden: 2, pen: 2, start: 2, half: 1, post: 1 };
+const PRIO: Record<string, number> = { goal: 3, final: 4, special: 2, save: 2, golden: 2, pen: 2, start: 2, half: 1, post: 1, lance: 1, devuelta: 2, corte: 2 };
 
 /** The voice of the match: short lines in Spanish with the speech of the browser (no files, no network). */
 export class Narrator {
@@ -67,6 +67,13 @@ export class Narrator {
         if (e.v !== 2 && m.phase === 'penalties') this.say('¡Atajó!', 'save', 0.5);
         else if (e.v !== 2) this.say(who?.charId === 'thor' ? this.any(['¡Atajadón de Thor!', '¡Thor lo paró!']) : '¡Qué atajada!', 'save', 3);
         break;
+      // the lances of the family are sung; the ones of the rivals, only when they send a power back
+      case 'ole': if (who?.team === 0) this.say(e.v === 2 ? this.any(['¡Olé! ¡Se fue de largo el toro!', '¡Qué faena!']) : this.any(['¡Olé!', '¡Qué salto!', '¡Lo dejó en el piso!']), 'lance', 4); break;
+      case 'finta': if (who?.team === 0) this.say(this.any(['¡Qué finta!', '¡Se la comió completa!']), 'lance', 7); break;
+      case 'chuza': if ((e.v ?? 0) >= 3 && who?.team === 1) this.say(this.any(['¡Chuza!', '¡Los tumbó a todos!']), 'lance', 4); break;
+      case 'vuelta': this.say(who?.team === 0 ? this.any(['¡Se la devolvió!', '¡De vuelta!']) : '¡Cuidado, la devolvió!', 'devuelta', 1.6); break;
+      case 'corte': if (who?.team === 0) this.say(this.any(['¡Le quitó el poder!', '¡Cortado!']), 'corte', 2); break;
+      case 'choquefin': if (who?.team === 0) this.say('¡Ganó la dividida!', 'lance', 4); break;
       case 'post': case 'bar': this.say('¡Al palo!', 'post', 3); break;
       case 'golden': this.say('¡Gol de oro! El próximo que marque gana.', 'golden'); break;
       case 'penstart': this.say('¡Se viene la tanda de penales!', 'pen'); break;

@@ -2,50 +2,53 @@
  *  its stands and its boards. Pure data, so the menu, the pitch and the tests read the same thing. */
 export type WorldId = 'volcan' | 'bosque' | 'arrecife' | 'nubes';
 
+/** What lies around the field. `tonos` go from what touches the grass to the farthest; `viva`: the light of it breathes (lava) or comes and goes (the sea). */
+export interface Orilla { tipo: 'pista' | 'mar' | 'cielo' | 'lava'; desde: number; tonos: [string, string, string, string, string, string]; viva?: 'brilla' | 'olas' }
 export interface World {
   name: string;
-  /** The ground (horizontal bands like the NES game): the base colour and the darker one it is dithered with on every other band;
-   *  the patches on top: their colour and the one of the dither at their edge. */
-  stripe: [string, string]; patch: [string, string];
-  /** The ground outside the lines, the track behind the goals and the line colour. */
-  out: string; track: string; line: string;
-  /** Little things scattered on the ground: their colours and how many per 100 x 100 px. */
-  deco: { kind: 'flores' | 'piedras' | 'conchas' | 'brillos' | 'hojas'; colors: string[]; density: number };
-  /** How much of the ground the patches cover (0 to 1) and how big their blobs are (px). */
-  patchCover: number; patchSize: number;
-  /** The stands above the far touchline: wall, two seat tones and the colours of the fans. */
-  wall: string; seats: [string, string]; fans: string[];
+  /** The ground: three keys (dark, plain, light) for the field, for its worn parts and for the strip outside the lines. `siega` is how much the
+   *  passes of the mower show and `manto` how much the tone wanders. */
+  suelo: { tipo: 'hierba' | 'arena' | 'ceniza'; tonos: [string, string, string]; gasto: [string, string, string]; fuera: [string, string, string]; siega: number; manto: number; orilla: Orilla };
+  /** Two tones of the ground for what the boots kick up. */
+  stripe: [string, string];
+  /** Past everything, the line colour, and the line of shade under it. */
+  out: string; line: string; lineShade: string;
+  /** The stands above the far touchline: wall, two seat tones. */
+  wall: string; seats: [string, string];
+  /** The lit boards: the letters of each message. */
   boards: string[]; boardText: string[];
   /** The hour that suits the kingdom. */
   time: 'day' | 'sunset' | 'night';
 }
 
 export const WORLDS: Record<WorldId, World> = {
-  // the dirt pitch of Nintendo World Cup (from the video): speckled orange ground, big olive patches of worn grass, cream lines
+  // the final: cold ash that has seen many battles, black rock and a river of lava around it
   volcan: {
-    name: 'Volcán Dragón', stripe: ['#e8a050', '#d08838'], patch: ['#8c8a2c', '#a09434'], out: '#c88838', track: '#5a3e34', line: '#fff0c8',
-    deco: { kind: 'piedras', colors: ['#9a5a22', '#fff0d0', '#b86a2a'], density: 3 }, patchCover: 0.36, patchSize: 36,
-    wall: '#3a2438', seats: ['#5a3a50', '#4a2e42'], fans: ['#ff8a2a', '#ffd447', '#ff5e3a', '#f4e3c4', '#5ddb43'],
-    boards: ['#ff8a2a', '#2a1b3d', '#ffd447'], boardText: ['VOLCÁN', 'FAMILIA GG', '¡FUEGO!'], time: 'day',
+    name: 'Volcán Dragón', stripe: ['#9c7f86', '#7d646e'], out: '#1c1220', line: '#fff1dc', lineShade: '#5d4653',
+    suelo: { tipo: 'ceniza', tonos: ['#6d5562', '#8c717b', '#b2979b'], gasto: ['#66494e', '#826364', '#a08078'], fuera: ['#4e3a48', '#67505d', '#80687a'], siega: 0.9, manto: 1.5,
+      orilla: { tipo: 'lava', desde: 13, viva: 'brilla', tonos: ['#1e1322', '#33222f', '#4d3542', '#d8401c', '#ff8a2a', '#ffd95a'] } },
+    wall: '#2a1a30', seats: ['#4a3248', '#3b273b'], boards: ['#ff8a2a', '#ffd447', '#ff5e3a'], boardText: ['VOLCÁN DRAGÓN', 'FAMILIA GG', '¡FUEGO!'], time: 'day',
   },
-  // the grass pitch of the NES game, the colours taken from the video: bright green, dithered bands, light green patches and white flower rings
+  // the forest: a lawn cut that very morning, with the running track around it
   bosque: {
-    name: 'Bosque Arcoíris', stripe: ['#64eb36', '#3cb032'], patch: ['#91eb90', '#7cd878'], out: '#4cc030', track: '#8a6a44', line: '#ffffff',
-    deco: { kind: 'flores', colors: ['#e8ffe8', '#ffffff'], density: 5 }, patchCover: 0.36, patchSize: 36,
-    wall: '#2f5a3a', seats: ['#4a7a50', '#3e6a44'], fans: ['#8aa0a8', '#c8d0d8', '#5ddb43', '#ffd447', '#f4e3c4'],
-    boards: ['#5ddb43', '#2a1b3d', '#ffd447'], boardText: ['BOSQUE', 'FAMILIA GG', 'JUGO DE MANGO'], time: 'day',
+    name: 'Bosque Arcoíris', stripe: ['#6cc552', '#3f9440'], out: '#2c6a3a', line: '#ffffff', lineShade: '#3a8a3c',
+    suelo: { tipo: 'hierba', tonos: ['#38903c', '#51ae48', '#83cf5c'], gasto: ['#7d8f45', '#97a653', '#b5bf6c'], fuera: ['#2c7a38', '#3f9440', '#5cae4c'], siega: 1.15, manto: 1.5,
+      orilla: { tipo: 'pista', desde: 15, tonos: ['#94452f', '#ad5638', '#c26b48', '#2f7a3c', '#f4dcc4', '#276a35'] } },
+    wall: '#22503a', seats: ['#3f7a58', '#33684a'], boards: ['#5ddb43', '#ffd447', '#ffffff'], boardText: ['BOSQUE ARCOÍRIS', 'FAMILIA GG', 'JUGO DE MANGO'], time: 'day',
   },
+  // the reef: warm sand raked in the morning, and the sea at both ends
   arrecife: {
-    name: 'Arrecife Coral', stripe: ['#f4d888', '#dcb864'], patch: ['#fff0c0', '#f4e0a8'], out: '#e0c070', track: '#4cc9e8', line: '#ffffff',
-    deco: { kind: 'conchas', colors: ['#ff8aa8', '#ffffff', '#ffb27a'], density: 3 }, patchCover: 0.32, patchSize: 32,
-    wall: '#2f6fa0', seats: ['#4c8fc0', '#3e7ab0'], fans: ['#5ea8ff', '#ffffff', '#ff6fb5', '#7be3ff', '#f4e3c4'],
-    boards: ['#7be3ff', '#2a1b3d', '#ff6fb5'], boardText: ['ARRECIFE', 'FAMILIA GG', 'HELADOS OLA'], time: 'day',
+    name: 'Arrecife Coral', stripe: ['#f7e0a6', '#d8b670'], out: '#1f8fb8', line: '#ffffff', lineShade: '#c79d58',
+    suelo: { tipo: 'arena', tonos: ['#cfa963', '#e8c983', '#fae6b0'], gasto: ['#bb945a', '#d4b074', '#e6c88e'], fuera: ['#c29c5a', '#d9b873', '#ecd298'], siega: 1, manto: 1.5,
+      orilla: { tipo: 'mar', desde: 13, viva: 'olas', tonos: ['#d9b873', '#b08f5e', '#7fe3e0', '#3cc4d8', '#1f9cc4', '#f4ffff'] } },
+    wall: '#1f5a8a', seats: ['#3d86ba', '#3174a6'], boards: ['#7be3ff', '#ffd447', '#ff8ac4'], boardText: ['ARRECIFE CORAL', 'FAMILIA GG', 'HELADOS OLA'], time: 'day',
   },
+  // the clouds: a sky blue lawn that ends where the clouds do
   nubes: {
-    name: 'Nube Alta', stripe: ['#78e8b8', '#4cc890'], patch: ['#d0fff0', '#b8f4e0'], out: '#58d098', track: '#c8b0e8', line: '#ffffff',
-    deco: { kind: 'brillos', colors: ['#ffffff', '#fff3b0', '#bff3ff'], density: 4 }, patchCover: 0.34, patchSize: 38,
-    wall: '#6a5a9a', seats: ['#8a7ab8', '#7a6aa8'], fans: ['#e0b060', '#ffffff', '#b98cff', '#ffd447', '#f4e3c4'],
-    boards: ['#ffd447', '#2a1b3d', '#ffffff'], boardText: ['NUBE ALTA', 'FAMILIA GG', 'PANADERÍA LA NUBE'], time: 'day',
+    name: 'Nube Alta', stripe: ['#a4e3f4', '#66b4dc'], out: '#4a9ad8', line: '#ffffff', lineShade: '#5a9fce',
+    suelo: { tipo: 'hierba', tonos: ['#62aede', '#80c8ec', '#b0e6f8'], gasto: ['#90cde8', '#a9ddf0', '#c8eef8'], fuera: ['#58a2d4', '#72bbe4', '#92d2f0'], siega: 1, manto: 1.4,
+      orilla: { tipo: 'cielo', desde: 11, tonos: ['#ffffff', '#e2ecfb', '#b9caee', '#8fa9dc', '#6fb8ea', '#4a9ad8'] } },
+    wall: '#51468a', seats: ['#7a6eb4', '#695da2'], boards: ['#ffd447', '#ffffff', '#c8a8ff'], boardText: ['NUBE ALTA', 'FAMILIA GG', 'PANADERÍA LA NUBE'], time: 'day',
   },
 };
 

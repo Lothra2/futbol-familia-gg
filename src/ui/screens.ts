@@ -1,10 +1,11 @@
 import { icon } from './menuicons';
+import { castMeta, castUrl, getCast, switchCast, type Cast } from '../view/cast';
 import type Phaser from 'phaser';
 import type { SaveStore } from '../save/save';
-import { LEVEL_XP, defaultSave } from '../save/save';
+import { defaultSave } from '../save/save';
 import type { MatchConfig } from '../app/controller';
-import { FIELD_CHARS, lineup, type FieldChar } from '../core/teams';
-import { FORMATIONS, FORMATION_IDS, PITCH } from '../core/field';
+import { FORMATION_IDS, FORMATIONS } from '../core/field';
+import { lineup } from '../core/teams';
 import { KINGDOMS, kingdomOf, type Kingdom } from '../data/kingdoms';
 import { cupInProgress, cupKingdom, startCup } from '../app/cup';
 import { outfitsFor, PRIZES, xpToNext } from '../app/progress';
@@ -13,15 +14,12 @@ import { BONUS_XP, ALL_BONUS_XP, dailyOf, rollDay } from '../app/daily';
 import { bindGuide, defaultTab, guideHtml, type Tab } from './guide';
 import { services } from '../app/services';
 import type { TouchUI } from '../input/touch';
-import type { CharId } from '../core/types';
+import type { CharId, Species } from '../core/types';
 import { asset } from '../asset';
-import { FACING, paintBall, roll, rotate, tidy, type Mat3 } from '../view/ballart';
-
-/** The landscapes of the four kingdoms (the backdrops of the stadiums) behind the title and the main menu, with the colour of the top of their sky. */
-const LANDS = [{ img: 'bg2_volcan', sky: '#00a0fc' }, { img: 'bg_arrecife', sky: '#32c3ee' }, { img: 'bg2_nubes', sky: '#017de8' }, { img: 'bg_bosque', sky: '#a6dce1' }];
-/** The family on the grass of the title, in the order they line up, and what each does when the wave of the celebration reaches him. */
-const LINE: { id: string; cheer: string }[] = [{ id: 'papa', cheer: 'pump' }, { id: 'mama', cheer: 'dance' }, { id: 'sophie', cheer: 'celebrate' }, { id: 'thor', cheer: 'celebrate' }, { id: 'alana', cheer: 'dance' }, { id: 'juandi', cheer: 'pump' }];
-interface Meta { cols: number; cell: [number, number]; anims: Record<string, { start: number; frames: number; fps: number }> }
+import { Escena, type Fondo } from './escena';
+import { HEROES } from './portada';
+import { letrasHtml, LETRERO, nes } from './lienzo';
+import { mueveFoco, senas, type Flecha, masAbajo } from './foco';
 
 type Name = 'title' | 'main' | 'quick' | 'cup' | 'vitrina' | 'settings' | 'training' | 'daily' | 'guide';
 export interface ScreenDeps {
@@ -34,18 +32,20 @@ export interface ScreenDeps {
 }
 
 const NAMES: Record<string, string> = { papa: 'Papá', mama: 'Mamá', sophie: 'Sophie', alana: 'Alana', juandi: 'Juandi', thor: 'Thor' };
-const ICON = {
-  ball: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#FFF7EC" stroke="#2A1B3D" stroke-width="2"/><path d="M12 7l3.5 2.6-1.3 4.2H9.8L8.5 9.6z" fill="#2A1B3D"/><path d="M12 7V3M15.5 9.6l4-1.4M14.2 13.8l2.4 3.4M9.8 13.8l-2.4 3.4M8.5 9.6l-4-1.4" stroke="#2A1B3D" stroke-width="1.6"/></svg>`,
-  cup: `<svg viewBox="0 0 24 24"><path d="M7 3h10v6a5 5 0 0 1-10 0z" fill="#FFD447" stroke="#2A1B3D" stroke-width="2" stroke-linejoin="round"/><path d="M7 5H3c0 4 2 6 4 6M17 5h4c0 4-2 6-4 6" fill="none" stroke="#2A1B3D" stroke-width="2"/><path d="M12 14v4M8 21h8M9 18h6" stroke="#2A1B3D" stroke-width="2.4" stroke-linecap="round"/></svg>`,
-  target: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#fff" stroke="#2A1B3D" stroke-width="2"/><circle cx="12" cy="12" r="5.5" fill="#FF6FB5" stroke="#2A1B3D" stroke-width="2"/><circle cx="12" cy="12" r="2" fill="#2A1B3D"/></svg>`,
-  medal: `<svg viewBox="0 0 24 24"><path d="M7 2l5 8 5-8" fill="#7BE3FF" stroke="#2A1B3D" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="15" r="6" fill="#FFD447" stroke="#2A1B3D" stroke-width="2"/><path d="M12 11.5l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z" fill="#2A1B3D"/></svg>`,
-  gear: `<svg viewBox="0 0 24 24"><path d="M12 2l2 3.2 3.7-.8.8 3.7L22 10l-2 3.2L22 16.4l-3.5 1.9-.8 3.7-3.7-.8L12 24l-2-3.2-3.7.8-.8-3.7L2 14l2-3.2L2 7.6l3.5-1.9.8-3.7 3.7.8z" transform="translate(0 -1) scale(.96)" fill="#B6B0C8" stroke="#2A1B3D" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.4" fill="#fff" stroke="#2A1B3D" stroke-width="2"/></svg>`,
-  back: `<svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8" stroke="#2A1B3D" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-  lock: `<svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2" fill="#B6B0C8" stroke="#2A1B3D" stroke-width="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="#2A1B3D" stroke-width="2.4"/></svg>`,
-  star: `<svg viewBox="0 0 24 24"><path d="M12 2l2.8 6.2 6.7.7-5 4.5 1.4 6.6L12 16.6 6.1 20l1.4-6.6-5-4.5 6.7-.7z" fill="#FFD447" stroke="#2A1B3D" stroke-width="2" stroke-linejoin="round"/></svg>`,
-};
+const FAM = ['sophie', 'alana', 'papa', 'mama', 'juandi', 'thor'] as const;
+/** The place of each kingdom in TIERRAS (ui/portada.ts). */
+const TIERRA: Record<string, number> = { bosque: 0, arrecife: 1, nubes: 2, volcan: 3 };
+const POR: Record<string, string> = { gk: 'POR', def: 'DEF', mid: 'MED', fwd: 'DEL' };
+const DIFS = [{ v: 'tranquilos', label: 'Tranquilos' }, { v: 'normales', label: 'Normales' }, { v: 'campeones', label: 'Campeones' }];
+const ATRAS = '<svg viewBox="0 0 14 12" shape-rendering="crispEdges" aria-hidden="true"><path fill="#1a1230" d="M5 0h3v3h6v6H8v3H5v-1H4v-1H3V9H2V8H1V7H0V5h1V4h1V3h1V2h1V1h1z"/><path fill="#ffd447" d="M6 1h1v3h6v4H7v3H6v-1H5V9H4V8H3V7H2V5h1V4h1V3h1V2h1z"/><path fill="#fff6b8" d="M6 1h1v3h6v1H4V4h1V3h1z"/></svg>';
+const CANDADO = '<svg class="cand" viewBox="0 0 10 11" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M3 0h4v1H3zM2 1h2v4H2zM6 1h2v4H6zM1 5h8v6H1z"/><path fill="#1a1230" d="M4 7h2v2H4z"/></svg>';
+/** A shirt in one of the three outfits. */
+const CAMISA = (col: string, o: string, k: string): string => `<svg viewBox="0 0 14 12" shape-rendering="crispEdges" aria-hidden="true">${o === 'arcoiris' ? `<defs><linearGradient id="arco${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff4a4a"/><stop offset=".25" stop-color="#ffb02e"/><stop offset=".45" stop-color="#fff04a"/><stop offset=".65" stop-color="#4be05a"/><stop offset=".85" stop-color="#3aa0ff"/><stop offset="1" stop-color="#a45cff"/></linearGradient></defs>` : ''}<path fill="${o === 'base' ? col : o === 'arcoiris' ? `url(#arco${k})` : '#2a2f7a'}" d="M4 0h1v1h4V0h1v1h1v1h2v3h-2v1h-1v6H4V6H3V5H1V2h2V1h1z"/>${o === 'estrellas' ? '<path fill="#ffe45c" d="M6 4h2v1h1v1H8v1H6V6H5V5h1zM5 9h1v1H5zM9 8h1v1H9zM2 3h1v1H2zM11 3h1v1h-1z"/>' : ''}</svg>`;
+/** The colour of the shirt of each one (view/outfit.ts). */
+const ROPA: Record<string, string> = { papa: '#2f6df5', mama: '#ff86b2', sophie: '#2cc46a', alana: '#ff3fa4', juandi: '#2158e4' };
 
-/** The screens of the game: title, main menu, quick match, Cup, showcase and settings. They sit over the live stadium of the Menu scene. */
+/** The screens of the game: title, main menu, quick match, Cup, showcase, settings, practice, challenges and guide. What is alive behind them and
+ *  inside their boxes is painted by ui/escena.ts. */
 export class Screens {
   private ui = document.getElementById('ui')!;
   private el: HTMLElement | null = null;
@@ -53,253 +53,207 @@ export class Screens {
   private cur: Name | null = null;
   private onKey = (e: KeyboardEvent): void => this.key(e);
   private gst: { tab: Tab; two: boolean; easy: boolean } = { tab: defaultTab(), two: false, easy: false };
-  /** The clock of what moves on the title and the main menu (the family, the ball), and the landscape drawn this time. */
-  private anim = 0; private land = LANDS[Math.floor(Math.random() * LANDS.length)];
+  /** The living picture behind every screen (ui/escena.ts), and whether the opening goes before the title the next time. */
+  private escena: Escena | null = null; intro = false;
 
   constructor(private d: ScreenDeps) { window.addEventListener('keydown', this.onKey); this.ui.classList.add('nesui'); }
 
   get current(): Name | null { return this.cur; }
-  close(): void { this.stopAnim(); this.el?.remove(); this.el = null; this.cur = null; this.stack = []; }
-  private stopAnim(): void { if (this.anim) { cancelAnimationFrame(this.anim); this.anim = 0; } }
+  close(): void { this.escena?.para(); this.el?.remove(); this.el = null; this.cur = null; this.stack = []; }
+  private vida(): Escena { return this.escena ?? (this.escena = new Escena(this.d.game)); }
 
   show(n: Name, push = true): void {
+    // the same screen made again after a choice: it stays where it was, with the focus on what was chosen
+    const sigue = this.cur === n && !!this.el, y = sigue ? this.el!.querySelector('.cuerpo')?.scrollTop ?? 0 : 0, foco = sigue ? senas(document.activeElement, this.el!) : '';
     if (push && this.cur && this.cur !== n && n !== 'main') this.stack.push(this.cur);
     if (n === 'main') this.stack = [];
-    this.stopAnim(); this.el?.remove();
-    const el = document.createElement('div'); el.className = `screen menu2 m-${n}`; el.id = `s-${n}`;
+    this.el?.remove();
+    const E = this.vida(), dentro = n !== 'title' && n !== 'main', el = document.createElement('div'); E.pxs(); el.className = `screen menu2 m-${n}${dentro ? ' dentro' : ''}${sigue ? '' : ' entra'}`; el.id = `s-${n}`;
     this.el = el; this.cur = n;
     el.innerHTML = this[n]();
     this.ui.appendChild(el);
     this.bind(n, el);
-    if (n === 'title' || n === 'main') this.liven(el);
-    (el.querySelector('[data-focus]') as HTMLElement | null)?.focus({ preventScroll: true });
+    const cu = el.querySelector<HTMLElement>('.cuerpo');
+    if (dentro) { if (cu) { cu.scrollTop = y; masAbajo(cu); } E.dentro(el, this.fondo(n), !sigue); if (cu && y) cu.scrollTop = y; } else this.liven(n, el);
+    const f = (foco ? el.querySelector<HTMLElement>(foco) : null) ?? (sigue ? null : el.querySelector<HTMLElement>('[data-focus]')); f?.focus({ preventScroll: true });
     services.audio?.ui?.('tap');
   }
   back(): void { const p = this.stack.pop(); this.show(p ?? 'main', false); }
+  /** What goes behind each screen, and who looks over its boxes. */
+  private fondo(n: Name): Fondo {
+    const c = this.d.cfg(), s = this.d.store.data, col = (HEROES[n] ?? HEROES.quick).col, gente = ['sophie', 'papa', 'alana', 'mama', 'juandi', 'thor'], once = (sp: string): string[] => [1, 2, 3, 4, 5].map((i) => `riv_${sp}_${i}`);
+    if (n === 'quick') { const cap = c.chars[0], five = lineup(c.squad) as string[]; return { tierra: TIERRA[kingdomOf(c.rival as Species).id], col, gente: cap ? [cap, ...five.filter((x) => x !== cap)] : five, rivales: once(c.rival) }; }
+    if (n === 'cup') { const k = cupKingdom(s); return { tierra: TIERRA[k.id], col, gente, rivales: cupInProgress(s) ? once(k.species) : undefined }; }
+    return { tierra: ({ training: 0, settings: 1, daily: 2, guide: 0 } as Record<string, number>)[n] ?? 2, col, gente, rayos: n === 'vitrina' };
+  }
 
   // ------------------------------------------------------------------ helpers
   private av(id: string, scale = 2, extra = ''): string {
     if (scale === 2 && window.innerHeight < 520) scale = 1;
-    // the Nekketsu look first (PixelForja atlases in assets/nes, 32 x 32 cells, the idle facing us); a kingdom card shows its first kid.
-    // Whole multiples of the cell keep the pixels square: 1x in the small rows, 3x in the big cards.
-    const nid = /^riv_[a-z]+$/.test(id) ? `${id}_1` : id;
-    const nm = this.d.game.cache.json.get(`nes_${nid}_meta`) as { cols: number; cell: [number, number]; anims: Record<string, { start: number }> } | undefined;
-    if (nm) {
-      const c = nm.cell[0], k = scale <= 1 ? 1 : c >= 48 ? 2 : 3, st = nm.anims.idle_down?.start ?? 0, col = st % nm.cols, row = Math.floor(st / nm.cols), s = c * k;
-      return `<i class="av ${extra}" style="width:${s}px;height:${s}px;background-image:url(${asset(`assets/nes/${nid}.png`)});background-size:${nm.cols * s}px auto;background-position:-${col * s}px -${row * s}px"></i>`;
-    }
-    const meta = this.d.game.cache.json.get(`${id}_meta`) as { anims: Record<string, { start: number }> } | undefined;
-    const st = meta?.anims.idle?.start ?? 0, col = st % 8, row = Math.floor(st / 8), s = 48 * scale;
-    return `<i class="av ${extra}" style="width:${s}px;height:${s}px;background-image:url(${asset(`assets/sprites/${id}.png`)});background-size:${384 * scale}px auto;background-position:-${col * s}px -${row * s}px"></i>`;
+    // somebody standing, facing us, cut out of his sheet: whole multiples of the cell keep the pixels square
+    const nid = /^riv_[a-z]+$/.test(id) ? `${id}_1` : id, nm = castMeta(this.d.game, nid); if (!nm) return '';
+    const c = nm.cell[0], k = scale <= 1 ? 1 : c >= 48 ? 2 : 3, st = nm.anims.idle_down?.start ?? 0, col = st % nm.cols, row = Math.floor(st / nm.cols), s = c * k;
+    // the cells of the new sheets have room for a leg stretched to the side: the window only shows the middle of them
+    const mx = nm.estilo ? 6 : 0, top = nm.estilo ? 4 : 0, low = nm.estilo ? 2 : 0;
+    return `<i class="av ${extra}" style="width:${(c - 2 * mx) * k}px;height:${(c - top - low) * k}px;background-image:url(${castUrl(nid)});background-size:${nm.cols * s}px auto;background-position:-${col * s + mx * k}px -${row * s + top * k}px"></i>`;
   }
   avatar(id: string, scale: number): string { return this.av(id, scale); }
-  private level(id: CharId): number { return this.d.store.data.characters[id].level; }
-  private back_btn(): string { return `<button class="btn back" data-act="back" aria-label="Atrás">${ICON.back}</button>`; }
-  private head(title: string, sub = ''): string { return `<div class="mhead">${this.back_btn()}<div><h2>${title}</h2>${sub ? `<small>${sub}</small>` : ''}</div></div>`; }
-  private chips<T>(id: string, opts: { v: T; label: string }[], sel: T): string { return `<div class="chips" id="${id}">${opts.map((o, i) => `<button class="chip-o${o.v === sel ? ' sel' : ''}" data-i="${i}">${o.label}</button>`).join('')}</div>`; }
+  /** Only his head, to choose somebody. */
+  private cabeza(id: string): string {
+    const m = castMeta(this.d.game, id); if (!m) return ''; const c = m.cell[0], st = m.anims.idle_down?.start ?? 0, w = 26, h = 22, x = (st % m.cols) * c + (c - w) / 2, y = Math.floor(st / m.cols) * c + m.pivot[1] - (m.alto ?? 38) - 1;
+    return `<i class="cab" style="--w:${w};--h:${h};--x:${x};--y:${y};--a:${m.cols * c};background-image:url(${castUrl(id)})"></i>`;
+  }
+  private head(title: string): string { return `<div class="mhead"><button class="btn back" data-act="back" aria-label="Atrás">${ATRAS}</button><h2 class="oculto">${title}</h2>${letrasHtml(title.toUpperCase(), LETRERO)}</div>`; }
+  /** A box with its name on a ribbon, and a row of it: what it is and what can be chosen. */
+  private caja(cls: string, titulo: string, ic: string, dentro: string): string { return `<section class="cj ${cls}"><h3 class="tt">${icon(ic)}${titulo}</h3>${dentro}</section>`; }
+  private fila(label: string, control: string, ic = '', cls = ''): string { return `<div class="fila ${cls}"><span class="lb">${icon(ic)}${label}</span>${control}</div>`; }
+  /** How a team plays, with the face of its captain. */
+  private asi(k: Kingdom): string { return `<div class="ficha"><i class="vivo" data-v="rival:${k.species}"></i><b>${k.team}</b><span>${k.name}</span><p>${k.style}</p></div>`; }
+  private pie(b: string): string { return `<div class="mfoot">${b}</div>`; }
+  private chips<T>(id: string, opts: { v: T; label: string }[], sel: T, cls = ''): string { return `<div class="chips ${cls}" id="${id}">${opts.map((o, i) => `<button class="chip-o${o.v === sel ? ' sel' : ''}" data-i="${i}" aria-pressed="${o.v === sel}">${o.label}</button>`).join('')}</div>`; }
 
   // ------------------------------------------------------------------ screens
-  /** The landscape of a kingdom scrolling slowly, and the grass in front of it. */
-  private backdrop(): string {
-    // the picture goes in the style of the element itself: a url() inside a CSS variable would be looked for next to the stylesheet
-    return `<div class="tbg" style="background:${this.land.sky}"><div class="tland" style="background-image:url(${asset(`assets/stadium/${this.land.img}.png`)})"></div><div class="tgrass"></div></div>`;
-  }
-  /** The family lined up on the grass (each one a cell of his sheet; liven() moves them) and the ball that crosses in front of them. */
-  private lineupHtml(): string {
-    return `<div class="tline">${LINE.map((c) => `<i class="tsp" data-id="${c.id}" data-cheer="${c.cheer}"></i>`).join('')}</div><canvas class="tballc" width="64" height="64"></canvas>`;
-  }
+  /** The title. The picture (the family, the logo, the invitation to begin) is drawn by ui/escena.ts: here is what it says, for whoever does
+   *  not see it, and who it is for. */
   private title(): string {
-    // the title: the logo over the land of one of the four kingdoms, the family on the grass, the ball rolling by and the blinking START
-    const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-    return `${this.backdrop()}<div class="nlogo"><div class="t1">FUTBOL</div><div class="t2">FAMILIA GG</div><div class="t3">COPA DE LOS CUATRO REINOS</div></div>
-      ${this.lineupHtml()}<div class="tap" data-focus tabindex="0">${touch ? 'TOCA PARA JUGAR' : 'PRESIONA START'}</div><div class="ver">© 2026 FAMILIA GG · PARA SOPHIE, ALANA Y JUANDI</div>`;
+    return `<h1 class="nlogo oculto"><span class="t1">FÚTBOL</span> <span class="t2">FAMILIA GG</span> <span class="t3">COPA DE LOS CUATRO REINOS</span></h1><div class="tap oculto" data-focus tabindex="0" role="button">${this.invita()}</div><div class="ver"><span>© 2026 FAMILIA GG</span> <span>PARA SOPHIE, ALANA Y JUANDI</span></div>`;
   }
+  private invita(): string { return typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 'TOCA PARA JUGAR' : 'PRESIONA START'; }
 
-  /** Moves what is alive on the title and the main menu: the family breathes and cheers in a wave, and the ball rolls and bounces across. */
-  private liven(el: HTMLElement): void {
-    const k = window.innerHeight < 520 ? 2 : window.innerHeight < 900 ? 3 : 4;
-    const sprites = [...el.querySelectorAll<HTMLElement>('.tsp')].map((e, i) => {
-      const meta = this.d.game.cache.json.get(`nes_${e.dataset.id}_meta`) as Meta | undefined;
-      if (!meta) { e.style.display = 'none'; return null; }
-      const c = meta.cell[0] * k;
-      e.style.width = e.style.height = `${c}px`; e.style.margin = `0 ${-Math.round(c * 0.14)}px`;   // the cell is wider than the footballer
-      e.style.backgroundImage = `url(${asset(`assets/nes/${e.dataset.id}.png`)})`; e.style.backgroundSize = `${meta.cols * c}px auto`;
-      // facing us from the first moment (before the clock below starts)
-      const st = meta.anims.idle_down?.start ?? 0; e.style.backgroundPosition = `-${(st % meta.cols) * c}px -${Math.floor(st / meta.cols) * c}px`;
-      return { e, i, meta, c, cheer: e.dataset.cheer! };
-    }).filter((x): x is NonNullable<typeof x> => !!x);
-    const cv = el.querySelector<HTMLCanvasElement>('.tballc'), ctx = cv?.getContext('2d') ?? null;
-    const img = ctx ? ctx.createImageData(64, 64) : null;
-    // the ball is in the middle of its square: the square goes down so the ball rolls on the grass, in front of their feet
-    if (cv) { cv.style.width = cv.style.height = `${64 * k}px`; cv.style.bottom = `${Math.round(window.innerHeight * 0.04 - 23 * k)}px`; }
-    let rot: Mat3 = rotate(FACING, 1, 0, 0, 0.5), last = performance.now(), t = 0, bx = -0.1, turns = 0;
-    const frame = (now: number): void => {
-      if (!el.isConnected) { this.anim = 0; return; }
-      const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
-      // a wave of cheers runs along the line every six seconds: whoever it reaches cheers and jumps
-      for (const s of sprites) {
-        const u = (t - s.i * 0.35) % 6, on = u > 1 && u < 2.3;
-        const a = s.meta.anims[`${on ? s.cheer : 'idle'}_down`] ?? s.meta.anims.celebrate_down ?? s.meta.anims.idle_down;
-        if (!a) continue;
-        const f = a.start + Math.floor(t * (on ? Math.max(8, a.fps) : a.fps)) % a.frames, col = f % s.meta.cols, row = Math.floor(f / s.meta.cols);
-        s.e.style.backgroundPosition = `-${col * s.c}px -${row * s.c}px`;
-        s.e.style.transform = `translateY(${on ? -Math.round(Math.abs(Math.sin((u - 1) * Math.PI * 2.3)) * 7) * k : 0}px)`;
-      }
-      // the ball crosses the grass from left to right, bouncing lower and lower, and comes back in from the left
-      if (ctx && img && cv) {
-        const w = el.clientWidth, span = 1.25, v = 0.11;
-        bx += v * dt; if (bx > span - 0.1) bx = -0.12;
-        const dxPx = v * dt * w / k;
-        rot = roll(rot, dxPx, 0, 9); if (++turns % 300 === 0) rot = tidy(rot);
-        const ph = (bx * 5.2) % 1, h = Math.abs(Math.sin(ph * Math.PI)) * (22 - 14 * Math.min(1, Math.max(0, bx)));
-        const flat = h < 1.2 && ph > 0.02;
-        paintBall(img.data, 64, rot, flat ? { r: 9, sx: 1.16, sy: 0.86 } : { r: 9 });
-        ctx.putImageData(img, 0, 0);
-        cv.style.transform = `translate(${Math.round(bx * w - 32 * k)}px, ${-Math.round(h) * k}px)`;
-      }
-      this.anim = requestAnimationFrame(frame);
-    };
-    this.anim = requestAnimationFrame(frame);
+  /** Puts the living picture behind the title or the main menu. */
+  private liven(n: Name, el: HTMLElement): void {
+    const E = this.vida(); E.aviso = this.invita(); E.vista = () => { this.d.store.data.stats.intro = true; this.d.store.save(); };
+    E.quieta = this.d.store.data.settings.reducedMotion;
+    if (n === 'title') { E.monta(el, this.intro && !E.quieta ? 'espera' : 'titulo'); this.intro = false; return; }
+    E.monta(el, 'menu', el.querySelector<HTMLElement>('.side'));
+    // whoever goes with the option that is chosen steps forward
+    const mira = (e: Event): void => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]'); if (b?.dataset.act) E.opcion(b.dataset.act); };
+    el.addEventListener('focusin', mira); el.addEventListener('pointerover', mira);
   }
 
   private main(): string {
-    const s = this.d.store.data, cupSub = cupInProgress(s) ? `SIGUE: ${cupKingdom(s).name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()}` : s.trophies.copa > 0 ? `CAMPEONES X${s.trophies.copa}` : '4 REINOS';
-    const b = (act: string, label: string, sub: string, focus = false, ic = ''): string => `<button class="mbtn" data-act="${act}"${focus ? ' data-focus' : ''}><span class="tx"><b>${label}</b><em>${sub}</em></span>${icon(ic)}</button>`;
-    return `${this.backdrop()}<div class="tdim"></div>${this.lineupHtml()}<div class="side"><div class="mini-logo"><b>FUTBOL</b><span>FAMILIA GG</span></div>
+    const s = this.d.store.data, cupSub = cupInProgress(s) ? `SIGUE: ${cupKingdom(s).name.toUpperCase()}` : s.trophies.copa > 0 ? `CAMPEONES X${s.trophies.copa}` : '4 REINOS';
+    const b = (act: string, label: string, sub: string, focus = false, ic = ''): string => `<button class="mbtn" data-act="${act}"${focus ? ' data-focus' : ''}><span class="tx"><b>${nes(label)}</b><em>${nes(sub)}</em></span>${icon(ic)}</button>`;
+    return `<div class="side"><div class="mini-logo"><b>FÚTBOL</b><span>FAMILIA GG</span></div>
       <div class="nbox">
-      ${b('quick', 'PARTIDO RAPIDO', '1 O 2 JUGADORES', true, 'play')}
+      ${b('quick', 'PARTIDO RÁPIDO', '1 O 2 JUGADORES', true, 'play')}
       ${b('cup', 'LA COPA', cupSub, false, 'copa')}
       ${b('training', 'ENTRENAMIENTO', 'CON THOR', false, 'entreno')}
       ${b('vitrina', 'VITRINA', `${Object.values(s.trophies).slice(0, 4).filter(Boolean).length}/4 COPAS`, false, 'vitrina')}
       ${b('settings', 'AJUSTES', 'SONIDO Y CONTROLES', false, 'ajustes')}</div></div>
-      <div class="corner"><div class="cbtns"><button class="chip-o" data-act="guide">${icon('guia')}CÓMO SE JUEGA</button><button class="chip-o" data-act="fs">${icon('pantalla')}PANTALLA COMPLETA</button></div>${this.dailyCard()}</div>`;
+      <div class="corner"><div class="cbtns"><button class="chip-o" data-act="guide">${icon('guia')}<span>${nes('CÓMO SE JUEGA')}</span></button><button class="chip-o" data-act="fs">${icon('pantalla')}PANTALLA COMPLETA</button></div>${this.dailyCard()}</div>`;
   }
 
-  /** The little card of the main menu: today's three challenges as dots. */
+  /** The little card of the main menu: today's three challenges, each with its picture. */
   private dailyCard(): string {
-    const d = this.d.store.data; rollDay(d);
-    const dots = d.daily.done.map((x) => `<i class="${x ? 'on' : ''}"></i>`).join('');
-    return `<button class="dcard${d.daily.done.every(Boolean) ? ' all' : ''}" data-act="daily"><b>Desafíos del día</b><span class="dots">${dots}</span>${d.daily.streak > 0 ? `<em>Racha ${d.daily.streak}</em>` : '<em>+XP para todos</em>'}</button>`;
+    const d = this.d.store.data; rollDay(d); const todos = d.daily.done.every(Boolean);
+    const tres = dailyOf(d.daily.date).map((df, i) => `<span class="${d.daily.done[i] ? 'on' : ''}"><i class="vivo" data-v="logro:${df.id}:${d.daily.done[i] ? 'done' : ''}"></i></span>`).join('');
+    return `<button class="dcard${todos ? ' all' : ''}" data-act="daily"><b class="tt">Desafíos del día</b><span class="tres">${tres}</span><em>${d.daily.streak > 0 ? `Racha ${d.daily.streak}` : '+XP para todos'}</em></button>`;
   }
 
   private guide(): string {
-    return `${this.head('Cómo se juega', 'Teclado, pantalla táctil y trucos')}<div class="gwrap"><div class="qcol">${guideHtml(this.gst.tab, this.gst)}</div></div>
-      <div class="mfoot"><button class="btn primary go" data-act="quick" data-focus>Jugar un partido</button></div>`;
+    return `${this.head('Cómo se juega')}<div class="cuerpo gwrap"><section class="cj guia${this.gst.tab === 'trucos' ? ' solo' : ''}">${guideHtml(this.gst.tab, this.gst)}</section></div>${this.pie('<button class="btn primary go" data-act="quick" data-focus>JUGAR UN PARTIDO</button>')}`;
   }
 
   private daily(): string {
     const s = this.d.store.data; rollDay(s);
-    const defs = dailyOf(s.daily.date);
-    const rows = defs.map((df, i) => {
-      const have = s.daily.progress[i], pct = Math.round((have / df.need) * 100), done = s.daily.done[i];
-      return `<div class="dr${done ? ' done' : ''}"><span class="ck">${done ? '★' : i + 1}</span><div class="dt"><b>${df.text}</b><div class="xp"><i style="width:${pct}%"></i></div></div><em>${have}/${df.need}</em></div>`;
+    const rows = dailyOf(s.daily.date).map((df, i) => {
+      const have = s.daily.progress[i], done = s.daily.done[i], pct = Math.round((have / df.need) * 100);
+      return `<div class="cj dr${done ? ' done' : ''}"><i class="vivo" data-v="logro:${df.id}:${done ? 'done' : ''}"></i><div class="dt"><b>${df.text}</b><div class="xp"><i style="width:${pct}%"></i></div></div><em>${done ? `¡LISTO!<small>+${BONUS_XP} XP</small>` : `${have}/${df.need}<small>+${BONUS_XP} XP</small>`}</em></div>`;
     }).join('');
-    return `${this.head('Desafíos del día', 'Cada día salen tres nuevos para toda la familia')}
-      <div class="dwrap"><div class="qcol">${rows}
-        <p class="note">Cada desafío da <b>+${BONUS_XP} XP a todos</b>. Cumple los tres y ganas <b>+${ALL_BONUS_XP} XP</b> más y sumas un día a tu racha. Cuentan los partidos rápidos y de la Copa.</p>
-        <div class="streak">${s.daily.streak > 0 ? `Racha: <b>${s.daily.streak}</b> ${s.daily.streak === 1 ? 'día' : 'días'} seguidos` : 'Sin racha todavía. ¡Hoy puede empezar!'}</div></div></div>
-      <div class="mfoot"><button class="btn primary go" data-act="quick" data-focus>Jugar un partido</button></div>`;
+    const r = s.daily.streak;
+    return `${this.head('Desafíos del día')}<div class="cuerpo dwrap"><div class="retos">${rows}</div>
+      <section class="cj premio"><h3 class="tt">${icon('estrella')}Los tres hoy</h3><p>Cumple los tres y toda la familia gana <b>+${ALL_BONUS_XP} XP</b> más y un día de racha. Valen los partidos rápidos y los de la Copa.</p><div class="racha"><span class="llamas">${[0, 1, 2, 3, 4, 5, 6].map((i) => `<i class="${i < Math.min(7, r) ? 'on' : ''}"></i>`).join('')}</span><b>${r > 0 ? nes(`${r} ${r === 1 ? 'DÍA' : 'DÍAS'} DE RACHA`) : '¡HOY EMPIEZA LA RACHA!'}</b></div></section></div>
+      ${this.pie('<button class="btn primary go" data-act="quick" data-focus>JUGAR UN PARTIDO</button>')}`;
   }
 
-  /** The Waiting Room of Nintendo World Cup: the formation drawn on a little pitch with the five and Thor (tap two to swap their places),
-   *  the formation, the strategy of the AI mates and the weather. */
+  /** The Waiting Room of Nintendo World Cup: the formation on a little pitch with the five and Thor (tap two to swap their places), the formation and
+   *  the strategy of the mates. */
   private swapSel: number | null = null;
-  private squadHtml(c: MatchConfig): string {
-    const form = c.formation ?? '2-1-2', order = lineup(c.squad), pos: Record<string, string> = { gk: 'POR', def: 'DEF', mid: 'MED', fwd: 'DEL' };
-    const spots = FORMATIONS[form].map((sp, i) => {
-      const id = i === 0 ? 'thor' : order[i - 1], left = (sp.x / (PITCH.w * 0.5)) * 88 + 4, top = (sp.y / PITCH.d) * 84 + 4;
-      return `<button class="spot${this.swapSel === i ? ' sel' : ''}${i === 0 ? ' gk' : ''}" data-slot="${i}" style="left:${left.toFixed(1)}%;top:${top.toFixed(1)}%">${this.av(id, 1)}<b>${NAMES[id]}</b><em>${pos[sp.role]}</em></button>`;
-    }).join('');
-    const st = c.strategy ?? { atk: 'mixto', def: 'mixto' };
-    return `<div class="wroom" id="squad"><div class="board"><i class="hl"></i><i class="cc"></i><i class="ar"></i>${spots}</div>
-      <div class="wopts"><div class="grp"><div class="lbl">Formación</div>${this.chips('form', FORMATION_IDS.map((f) => ({ v: f, label: f })), form)}</div>
-      <div class="grp"><div class="lbl">Ataque</div>${this.chips('atk', [{ v: 'pase', label: 'Pases' }, { v: 'mixto', label: 'Mixto' }, { v: 'gambeta', label: 'Gambeta' }], st.atk)}</div>
-      <div class="grp"><div class="lbl">Defensa</div>${this.chips('defs', [{ v: 'marcar', label: 'Marcar' }, { v: 'mixto', label: 'Mixto' }, { v: 'barrer', label: 'Barrida' }], st.def)}</div>
-      <div class="grp"><div class="lbl">Clima</div>${this.chips('wx', [{ v: 'sol', label: 'Sol' }, { v: 'lluvia', label: 'Lluvia' }, { v: 'viento', label: 'Viento' }], c.weather ?? 'sol')}</div></div></div>`;
+  private squadHtml(c: MatchConfig, reino = 'mapache'): string {
+    const form = c.formation ?? '2-1-2', order = lineup(c.squad), st = c.strategy ?? { atk: 'mixto', def: 'mixto' };
+    const spots = FORMATIONS[form].map((sp, i) => { const id = i === 0 ? 'thor' : order[i - 1]; return `<button class="spot${this.swapSel === i ? ' sel' : ''}${i === 0 ? ' gk' : ''}" data-slot="${i}" aria-label="${NAMES[id]}, ${POR[sp.role]}"><b>${NAMES[id]}</b><em>${POR[sp.role]}</em></button>`; }).join('');
+    return `<div class="wroom" id="squad"><div class="board${this.swapSel !== null ? ' elige' : ''}"><i class="vivo" data-v="tablero:${form}:${order.join('.')}:${reino}:${this.swapSel ?? -1}"></i>${spots}</div>
+      <div class="wopts"><p class="pista">${this.swapSel !== null ? `¿Con quién cambia <b>${NAMES[order[this.swapSel - 1]]}</b>?` : 'Toca dos para cambiarlos de puesto'}</p>${this.fila('Formación', this.chips('form', FORMATION_IDS.map((f) => ({ v: f, label: f })), form))}
+      ${this.fila('Ataque', this.chips('atk', [{ v: 'pase', label: 'Pases' }, { v: 'mixto', label: 'Mixto' }, { v: 'gambeta', label: 'Gambeta' }], st.atk))}
+      ${this.fila('Defensa', this.chips('defs', [{ v: 'marcar', label: 'Marcar' }, { v: 'mixto', label: 'Mixto' }, { v: 'barrer', label: 'Barrida' }], st.def))}</div></div>`;
   }
-  private kingdomCards(sel: string, trophies: Record<string, boolean | number>, lockFrom = -1): string {
-    return `<div class="cards kcards" id="kingdoms">${KINGDOMS.map((k, i) => `<button class="card k${k.species === sel ? ' sel' : ''}${i > lockFrom && lockFrom >= 0 ? ' locked' : ''}" data-i="${i}" style="--kc:${k.color}">${this.av('riv_' + k.species, 2)}<b>${k.team}</b><em>${trophies[k.id] ? '★ ' : ''}${k.name}</em></button>`).join('')}</div>`;
-  }
+  private climaHtml(c: MatchConfig): string { return this.fila('Clima', this.chips('wx', [{ v: 'sol', label: 'Sol' }, { v: 'lluvia', label: 'Lluvia' }, { v: 'viento', label: 'Viento' }], c.weather ?? 'sol')); }
 
   private quick(): string {
-    const c = this.d.cfg(), s = this.d.store.data;
-    const ctl = [{ v: 'easy', label: 'Fáciles' }, { v: 'full', label: 'Completos' }];
-    const cap = this.d.store.data.settings.captain;
-    const capOpts = lineup(c.squad).map((id) => ({ v: id, label: NAMES[id] }));
-    if (!capOpts.some((o) => o.v === c.chars[0])) c.chars[0] = capOpts[0].v as CharId;
-    return `${this.head('Partido rápido', 'Arma tu equipo y elige a quién enfrentar')}
-      <div class="qgrid"><div class="qcol"><div class="lbl">Sala de espera <small>toca dos jugadores para cambiarlos de puesto</small></div>${this.squadHtml(c)}
-        <div class="lbl">Rival</div>${this.kingdomCards(c.rival, s.trophies)}</div>
-      <div class="qcol opts">
-        <div class="grp"><div class="lbl">Jugadores</div>${this.chips('players', [{ v: 1, label: '1 jugador' }, { v: 2, label: '2 juntos' }, { v: 3, label: '2 uno contra otro' }], c.players === 1 ? 1 : c.versus ? 3 : 2)}</div>
-        <div class="grp"><div class="lbl">${c.players === 2 ? 'Controles J1' : 'Controles'}</div>${this.chips('c0', ctl, c.controls[0])}</div>
-        ${c.players === 2 ? `<div class="grp"><div class="lbl">Controles J2</div>${this.chips('c1', ctl, c.controls[1])}</div>` : ''}
-        <div class="grp"><div class="lbl">Manejas <small>${cap ? 'un solo jugador, y das órdenes' : 'al que tiene el balón'}</small></div>${this.chips('cap', [{ v: false, label: 'Al del balón' }, { v: true, label: 'Capitán' }], cap)}</div>
-        ${cap ? `<div class="grp"><div class="lbl">${c.players === 2 && !c.versus ? 'Capitán J1' : 'Tu capitán'}</div>${this.chips('capwho', capOpts, c.chars[0] ?? 'sophie')}</div>` : ''}
-        <div class="grp"><div class="lbl">Dificultad</div>${this.chips('diff', [{ v: 'tranquilos', label: 'Tranquilos' }, { v: 'normales', label: 'Normales' }, { v: 'campeones', label: 'Campeones' }], c.difficulty)}</div>
-        <div class="grp"><div class="lbl">Duración</div>${this.chips('half', [{ v: 60, label: '1:00' }, { v: 90, label: '1:30' }, { v: 120, label: '2:00' }], c.half)}</div>
-        <div class="grp"><div class="lbl">Hora</div>${this.chips('time', [{ v: 'auto', label: 'Del reino' }, { v: 'day', label: 'Día' }, { v: 'sunset', label: 'Tarde' }, { v: 'night', label: 'Noche' }], c.time ?? 'auto')}</div>
-      </div></div><div class="mfoot"><button class="btn primary go" data-act="play" data-focus>¡A jugar!</button></div>`;
+    const c = this.d.cfg(), s = this.d.store.data, k = kingdomOf(c.rival as Species), ctl = [{ v: 'easy', label: 'Fáciles' }, { v: 'full', label: 'Completos' }], cap = s.settings.captain, five = lineup(c.squad);
+    if (!five.includes(c.chars[0] as never)) c.chars[0] = five[0] as CharId;
+    const rivales = KINGDOMS.map((q, i) => `<button class="card k${q.species === c.rival ? ' sel' : ''}" data-i="${i}" style="--kc:${q.color}" aria-pressed="${q.species === c.rival}"><i class="vivo" data-v="postal:${q.species}:${q.species === c.rival ? 'sel' : ''}"></i><b>${q.team}</b>${s.trophies[q.id] ? `<u>${icon('copa')}</u>` : ''}</button>`).join('');
+    return `${this.head('Partido rápido')}<div class="cuerpo rapido">
+      ${this.caja('rival', 'Rival', 'copa', `<div class="rv"><div class="cards" id="kingdoms">${rivales}</div>${this.asi(k)}</div>`)}
+      ${this.caja('equipo', 'Tu equipo', 'entreno', this.squadHtml(c, c.rival))}
+      <div class="cj reglas"><h3 class="tt">${icon('play')}El partido</h3>
+        ${this.fila('Jugadores', this.chips('players', [{ v: 1, label: '1 solo' }, { v: 2, label: '2 juntos' }, { v: 3, label: '1 contra 1' }], c.players === 1 ? 1 : c.versus ? 3 : 2))}
+        ${this.fila('Nivel', this.chips('diff', DIFS, c.difficulty as string))}
+        ${this.fila(c.players === 2 ? 'Botones J1' : 'Botones', this.chips('c0', ctl, c.controls[0] as string))}
+        ${c.players === 2 ? this.fila('Botones J2', this.chips('c1', ctl, c.controls[1] as string)) : ''}
+        ${this.fila('Manejas', this.chips('cap', [{ v: false, label: 'Al del balón' }, { v: true, label: 'Capitán' }], cap))}
+        ${cap ? this.fila(c.players === 2 && !c.versus ? 'Capitán J1' : 'Capitán', this.chips('capwho', five.map((id) => ({ v: id as string, label: `${this.cabeza(id)}<span>${NAMES[id]}</span>` })), c.chars[0] ?? 'sophie', 'caras'), '', 'alta') : ''}
+        ${this.fila('Duración', this.chips('half', [{ v: 60, label: '1:00' }, { v: 90, label: '1:30' }, { v: 120, label: '2:00' }], c.half))}
+        ${this.fila('Hora', this.chips('time', [{ v: 'auto', label: 'Del reino' }, { v: 'day', label: 'Día' }, { v: 'sunset', label: 'Tarde' }, { v: 'night', label: 'Noche' }], (c.time ?? 'auto') as string))}
+        ${this.climaHtml(c)}</div>
+      </div>${this.pie('<button class="btn primary go" data-act="play" data-focus>¡A JUGAR!</button>')}`;
   }
 
   private cup(): string {
-    const s = this.d.store.data, prog = cupInProgress(s);
-    const stage = s.cup.stage, diff = s.cup.difficulty;
-    const stations = KINGDOMS.map((k, i) => {
-      const done = s.trophies[k.id] && (prog ? i < stage : false), cur = prog && i === stage;
-      return `<div class="st${done ? ' done' : ''}${cur ? ' cur' : ''}" style="--kc:${k.color}"><div class="num">${i + 1}</div>${this.av('riv_' + k.species, 2)}<b>${k.team}</b><em>${k.name}</em><div class="tr">${done ? ICON.cup : ICON.lock}</div></div>`;
-    }).join('<div class="road"></div>');
-    const k = cupKingdom(s);
-    return `${this.head('La Copa', 'Gana en los cuatro reinos. Si empatan, gol de oro y penales')}
-      <div class="path">${stations}</div>
-      <div class="cupfoot">${prog ? `<div class="lbl">Siguiente: <b>${k.name}</b> contra ${k.team}</div><div class="lbl how">Cómo juegan: ${k.style}</div>` : s.trophies.copa > 0 ? `<div class="lbl">★ Campeones de la Copa x${s.trophies.copa}</div>` : `<div class="lbl">Elige la dificultad y arma tu equipo en Partido rápido</div>`}
-      ${prog ? '' : `<div class="grp">${this.chips('cdiff', [{ v: 'tranquilos', label: 'Tranquilos' }, { v: 'normales', label: 'Normales' }, { v: 'campeones', label: 'Campeones' }], diff)}</div>`}
-      <div class="row">${prog ? `<button class="btn primary" data-act="cupgo" data-focus>Continuar</button><button class="btn" data-act="cupnew">Nueva Copa</button>` : `<button class="btn primary" data-act="cupnew" data-focus>¡Empezar la Copa!</button>`}</div>
-      <div class="lbl sq"><small>Equipo</small></div>${this.squadHtml(this.d.cfg())}</div>`;
+    const s = this.d.store.data, prog = cupInProgress(s), stage = s.cup.stage, k = cupKingdom(s), dif = DIFS.find((q) => q.v === s.cup.difficulty)!.label;
+    const st = KINGDOMS.map((q, i) => {
+      const done = prog ? i < stage : false, cur = prog ? i === stage : i === 0, sello = done ? '¡GANADA!' : cur ? (prog ? 'SIGUE' : 'EMPIEZA') : i === 3 ? 'FINAL' : CANDADO;
+      return `<div class="cj st${done ? ' done' : cur ? ' cur' : ' lock'}" style="--kc:${q.color}"><i class="vivo" data-v="reino:${q.species}:${done ? 'done' : cur ? 'cur' : 'lock'}"></i><span class="num">${i + 1}</span><span class="sello">${sello}</span><b>${q.team}</b><em>${q.name}</em></div>`;
+    }).join('');
+    const que = `${this.asi(k)}${s.trophies.copa > 0 ? `<p class="gr">★ Ya son campeones <b>x${s.trophies.copa}</b> ★</p>` : ''}${prog ? `<p>Nivel <b>${dif}</b>. Si empatan hay gol de oro y después penales.</p>` : `<p>Gánales a los cuatro reinos, uno tras otro. Si empatan hay gol de oro y después penales.</p>${this.fila('Nivel', this.chips('cdiff', DIFS, s.cup.difficulty as string))}`}${this.climaHtml(this.d.cfg())}`;
+    return `${this.head('La Copa')}<div class="cuerpo copa"><div class="path">${st}</div>
+      ${this.caja('info', prog ? 'Lo que viene' : 'El primero', 'copa', que)}
+      ${this.caja('equipo', 'Tu equipo', 'entreno', this.squadHtml(this.d.cfg(), k.species))}</div>
+      ${this.pie(prog ? '<button class="btn primary go" data-act="cupgo" data-focus>CONTINUAR</button><button class="btn" data-act="cupnew">Nueva Copa</button>' : '<button class="btn primary go" data-act="cupnew" data-focus>¡EMPEZAR LA COPA!</button>')}`;
   }
 
   private vitrina(): string {
-    const s = this.d.store.data;
-    const chars = (['sophie', 'alana', 'papa', 'mama', 'juandi', 'thor'] as CharId[]).map((c) => {
-      const cs = s.characters[c], nx = xpToNext(cs.xp), pct = nx ? Math.round((nx.into / nx.need) * 100) : 100;
-      const outs = outfitsFor(cs.level);
-      const ob = c === 'thor' ? '' : (['base', 'arcoiris', 'estrellas'] as const).map((o) => `<button class="chip-o${cs.outfit === o ? ' sel' : ''}${outs.includes(o) ? '' : ' off'}" data-outfit="${c}:${o}" ${outs.includes(o) ? '' : 'disabled'}>${o === 'base' ? 'Normal' : o === 'arcoiris' ? 'Arcoíris' : 'Estrellas'}</button>`).join('');
-      return `<div class="vc">${this.av(c, 2)}<div class="vt"><b>${NAMES[c]} <span class="lv">Nv ${cs.level}</span></b><div class="xp"><i style="width:${pct}%"></i></div><small>${nx ? `${cs.xp} XP, faltan ${nx.need - nx.into} para Nv ${nx.level + 1}` : `${cs.xp} XP, ¡nivel máximo!`}</small><div class="chips">${ob}</div></div></div>`;
+    const s = this.d.store.data, r = s.records;
+    const gente = FAM.map((c) => {
+      const cs = s.characters[c], nx = xpToNext(cs.xp), pct = nx ? Math.round((nx.into / nx.need) * 100) : 100, puede = outfitsFor(cs.level);
+      const ropa = c === 'thor' ? `<span class="paradas"><b>${r.thorSaves}</b> atajadas</span>` : (['base', 'arcoiris', 'estrellas'] as const).map((o) => { const si = puede.includes(o), n = o === 'base' ? 'Normal' : o === 'arcoiris' ? 'Arcoíris' : 'Estrellas'; return `<button class="traje${cs.outfit === o ? ' sel' : ''}${si ? '' : ' off'}" data-outfit="${c}:${o}" aria-label="Traje ${n} de ${NAMES[c]}${si ? '' : `, se gana en el nivel ${o === 'arcoiris' ? 2 : 4}`}" ${si ? '' : 'disabled'}>${CAMISA(ROPA[c], o, c)}${si ? '' : `<u>Nv${o === 'arcoiris' ? 2 : 4}</u>`}</button>`; }).join('');
+      return `<div class="vc"><i class="vivo" data-v="ficha:${c}:${cs.outfit}:${cs.level}"></i><div class="vt"><div class="vn"><b>${NAMES[c]}</b><span class="lv">Nv${cs.level}</span></div><div class="xp"><i style="width:${pct}%"></i></div><small>${nx ? `Faltan ${nx.need - nx.into} XP` : '¡Nivel máximo!'}</small><div class="trajes">${ropa}</div></div></div>`;
     }).join('');
-    const tro = KINGDOMS.map((k) => `<div class="tro${s.trophies[k.id] ? ' got' : ''}" style="--kc:${k.color}"><img class="tpx${s.trophies[k.id] ? '' : ' lk'}" src="${asset(`assets/ui/trofeo_${k.id}.png`)}" alt="">${s.trophies[k.id] ? '' : ICON.lock}<b>${k.trophy}</b></div>`).join('');
-    const r = s.records;
-    const prizes = Object.entries(PRIZES).map(([l, p]) => `<span>Nv ${l}: ${p}</span>`).join('');
-    void LEVEL_XP;
-    return `${this.head('Vitrina', 'Tus copas, trajes y récords')}
-      <div class="vgrid"><div class="vleft">${chars}</div><div class="vright"><div class="lbl">Copas de los reinos</div><div class="tros">${tro}</div>
-      <div class="bigcup"><img class="tpx big${s.trophies.copa > 0 ? '' : ' lk'}" src="${asset(`assets/ui/trofeo_copa.png`)}" alt=""><b>Gran Copa x${s.trophies.copa}</b></div>
-      <div class="lbl">Récords</div><div class="recs"><div><b>${r.matches}</b>partidos</div><div><b>${r.goals}</b>goles</div><div><b>${r.specialGoals}</b>goles especiales</div><div><b>${r.thorSaves}</b>atajadas de Thor</div><div><b>${r.biggestWin}</b>mayor goleada</div></div>
-      <div class="lbl">Premios por nivel</div><div class="prizes">${prizes}</div></div></div>`;
+    const tro = KINGDOMS.map((k) => `<div class="tro${s.trophies[k.id] ? ' got' : ''}">${k.trophy.replace(/^Copa (del|de las) /, '')}</div>`), grande = `<div class="bigcup${s.trophies.copa > 0 ? ' got' : ''}">Gran Copa${s.trophies.copa > 0 ? ` x${s.trophies.copa}` : ''}</div>`;
+    const recs = ([[r.matches, 'partidos'], [r.goals, 'goles'], [r.specialGoals, 'con poder'], [r.thorSaves, 'atajadas'], [r.biggestWin, 'mayor goleada']] as [number, string][]).map(([n, t]) => `<div><b>${n}</b><span>${t}</span></div>`).join('');
+    return `${this.head('Vitrina')}<div class="cuerpo vitrina">${this.caja('gente', 'La familia', 'entreno', `<div class="fichas">${gente}</div>`)}
+      ${this.caja('copas', 'Las copas', 'copa', `<i class="vivo" data-v="estante:${KINGDOMS.filter((k) => s.trophies[k.id]).map((k) => k.id).join('.')}:${s.trophies.copa}"></i><div class="tros">${tro[0]}${tro[1]}${grande}${tro[2]}${tro[3]}</div>`)}
+      <div class="lado">${this.caja('records', 'Récords', 'progreso', `<div class="recs">${recs}</div>`)}
+      ${this.caja('premios', 'Lo que se gana al subir', 'estrella', `<div class="prizes">${Object.entries(PRIZES).map(([l, p]) => `<span><b>Nv${l}</b>${p}</span>`).join('')}</div>`)}</div></div>`;
   }
 
   private settings(): string {
-    const st = this.d.store.data.settings, pct = (v: number): number => Math.round(v * 100);
-    const IC: Record<string, string> = { music: 'musica', sfx: 'efectos', crowd: 'publico' };
-    const slider = (id: string, label: string, v: number): string => `<div class="grp"><div class="lbl">${icon(IC[id])}${label} <b id="${id}v">${pct(v)}%</b></div><input type="range" id="${id}" min="0" max="100" value="${pct(v)}"></div>`;
-    return `${this.head('Ajustes')}<div class="sgrid"><div class="qcol">
-      ${slider('music', 'Música', st.music)}${slider('sfx', 'Efectos', st.sfx)}${slider('crowd', 'Público', st.crowd)}
-      <div class="grp"><div class="lbl">${icon('sonido')}Sonido</div>${this.chips('muted', [{ v: false, label: 'Con sonido' }, { v: true, label: 'Silencio' }], st.muted)}</div></div>
-      <div class="qcol"><div class="grp"><div class="lbl">${icon('narrador')}Narrador</div>${this.chips('narr', [{ v: true, label: 'Con voz' }, { v: false, label: 'Sin voz' }], st.narrator)}</div>
-      <div class="grp"><div class="lbl">${icon('repeticion')}Repetición del gol</div>${this.chips('replay', [{ v: true, label: 'Sí' }, { v: false, label: 'No' }], st.replay)}</div>
-      <div class="grp"><div class="lbl">${icon('velocidad')}Velocidad del partido</div>${this.chips('speed', [{ v: 'calma', label: 'Tranquila' }, { v: 'nekketsu', label: 'Nekketsu' }, { v: 'turbo', label: 'Rápida' }], st.speed)}</div>
-      <div class="grp"><div class="lbl">${icon('trampas')}Trampas en la cancha</div>${this.chips('traps', [{ v: true, label: 'Sí' }, { v: false, label: 'No' }], st.traps)}</div>
-      <div class="grp"><div class="lbl">${icon('botones')}Botones en pantalla</div>${this.chips('touchmode', [{ v: 'auto', label: 'Automático' }, { v: 'on', label: 'Siempre' }, { v: 'off', label: 'Nunca' }], st.touchControls)}</div>
-      <div class="grp"><div class="lbl">${icon('tapan')}Qué tanto tapan los botones</div>${this.chips('look', [{ v: 'suave', label: 'Transparentes' }, { v: 'minimo', label: 'Casi invisibles' }, { v: 'normal', label: 'Sólidos' }], st.touchLook)}</div>
-      <div class="grp"><div class="lbl">${icon('espejo')}Jugador 2 en pantalla</div>${this.chips('mirror', [{ v: false, label: 'Normal' }, { v: true, label: 'Espejo' }], st.mirrorP2)}</div>
-      <div class="grp"><div class="lbl">${icon('ayuda')}Ayuda</div><button class="chip-o" data-act="guide">Cómo se juega</button> <button class="chip-o" data-act="credits">Créditos</button></div><div class="grp"><div class="lbl">${icon('progreso')}Tu progreso</div><button class="chip-o danger" data-act="wipe">Borrar todo</button></div></div></div>`;
+    const st = this.d.store.data.settings, pct = (v: number): number => Math.round(v * 100), si = [{ v: true, label: 'Sí' }, { v: false, label: 'No' }];
+    const slider = (id: string, label: string, ic: string, v: number): string => this.fila(label, `<div class="desliza"><input type="range" id="${id}" min="0" max="100" step="5" value="${pct(v)}" style="--v:${pct(v)}%" aria-label="${label}"><b id="${id}v">${pct(v)}</b></div>`, ic);
+    return `${this.head('Ajustes')}<div class="cuerpo ajustes">
+      <div class="lado">${this.caja('sonido', 'Sonido', 'sonido', `${slider('music', 'Música', 'musica', st.music)}${slider('sfx', 'Efectos', 'efectos', st.sfx)}${slider('crowd', 'Público', 'publico', st.crowd)}
+        ${this.fila('Narrador', this.chips('narr', [{ v: true, label: 'Con voz' }, { v: false, label: 'Sin voz' }], st.narrator), 'narrador')}
+        ${this.fila('Todo', this.chips('muted', [{ v: false, label: 'Con sonido' }, { v: true, label: 'Silencio' }], st.muted), 'sonido')}`)}
+      ${this.caja('controles', 'Controles', 'botones', `${this.fila('Botones en pantalla', this.chips('touchmode', [{ v: 'auto', label: 'Solos' }, { v: 'on', label: 'Siempre' }, { v: 'off', label: 'Nunca' }], st.touchControls as string), 'botones')}
+        ${this.fila('Se ven', this.chips('look', [{ v: 'suave', label: 'Suaves' }, { v: 'minimo', label: 'Casi nada' }, { v: 'normal', label: 'Sólidos' }], st.touchLook as string), 'tapan')}
+        ${this.fila('Jugador 2', this.chips('mirror', [{ v: false, label: 'Normal' }, { v: true, label: 'Espejo' }], st.mirrorP2), 'espejo')}
+        ${this.fila('Vibración', this.chips('vibra', si, st.vibra), 'vibra')}`)}</div>
+      <div class="lado">${this.caja('juego', 'El juego', 'play', `${this.fila('Muñecos', this.chips('cast', [{ v: 'nuevos', label: 'Nuevos' }, { v: 'clasicos', label: 'Los de antes' }], getCast() as string), 'entreno')}
+        ${this.fila('Velocidad', this.chips('speed', [{ v: 'calma', label: 'Tranquila' }, { v: 'nekketsu', label: 'Nekketsu' }, { v: 'turbo', label: 'Rápida' }], st.speed as string), 'velocidad')}
+        ${this.fila('Trampas', this.chips('traps', si, st.traps), 'trampas')}
+        ${this.fila('Repetir los goles', this.chips('replay', si, st.replay), 'repeticion')}
+        ${this.fila('Destellos y sacudidas', this.chips('calma', [{ v: false, label: 'Con todo' }, { v: true, label: 'Suaves' }], st.reducedMotion), 'destello')}`)}
+      ${this.caja('mas', 'Más', 'ayuda', `<div class="botonera"><button class="btn chico" data-act="guide">${icon('guia')}Cómo se juega</button><button class="btn chico" data-act="apertura">${icon('play')}Ver la apertura</button><button class="btn chico" data-act="credits">${icon('estrella')}Créditos</button><button class="btn chico danger" data-act="wipe">${icon('progreso')}<span>Borrar todo</span></button></div>`)}</div></div>`;
   }
 
   private training(): string {
-    return `${this.head('Entrenamiento', 'Practica pases, tiros y poderes con Thor')}
-      <div class="qgrid"><div class="qcol"><div class="lbl">Jugadores</div>${this.chips('tplayers', [{ v: 1, label: '1 jugador' }, { v: 2, label: '2 juntos' }], this.d.cfg().players)}
-      <div class="lbl">Tu equipo</div>${this.squadHtml(this.d.cfg())}</div>
-      <div class="qcol opts"><div class="lbl">Qué practicar</div>${this.chips('tdrill', [{ v: 'todo', label: 'Todos los retos' }, { v: 'penal', label: 'Penales' }], this.d.cfg().drill ?? 'todo')}
-      <p class="note">${({ todo: 'Pases, tiros, el poder y penales con Thor. Sin tiempo, sin presión.', penal: 'Penales uno tras otro, vistos desde atrás del pateador. Mira con el stick y toca Tiro.' } as Record<string, string>)[this.d.cfg().drill ?? 'todo']}</p></div></div><div class="mfoot"><button class="btn primary go" data-act="trainGo" data-focus>¡A entrenar!</button></div>`;
+    const c = this.d.cfg(), que = c.drill ?? 'todo', reto = (v: 'todo' | 'penal', i: number, t: string, d: string): string => `<button class="chip-o reto${que === v ? ' sel' : ''}" data-i="${i}" aria-pressed="${que === v}"><i class="vivo" data-v="reto:${v}:${que === v ? 'sel' : ''}"></i><b>${t}</b><span>${d}</span></button>`;
+    return `${this.head('Entrenamiento')}<div class="cuerpo practica">
+      <section class="cj que"><h3 class="tt">${icon('entreno')}Qué practicar</h3><div class="retos2" id="tdrill">${reto('todo', 0, 'Todos los retos', 'Pases, tiros y tu poder, sin tiempo')}${reto('penal', 1, 'Penales', 'Uno tras otro contra Thor')}</div></section>
+      ${this.caja('equipo', 'Tu equipo', 'play', this.squadHtml(c))}
+      ${this.caja('cuantos', 'La práctica', 'play', `${this.fila('Jugadores', this.chips('tplayers', [{ v: 1, label: '1 solo' }, { v: 2, label: '2 juntos' }], c.players as number))}${this.climaHtml(c)}`)}</div>
+      ${this.pie('<button class="btn primary go" data-act="trainGo" data-focus>¡A ENTRENAR!</button>')}`;
   }
 
   // ------------------------------------------------------------------ behaviour
@@ -309,7 +263,7 @@ export class Screens {
     const chips = (id: string, f: (i: number) => void): void => { el.querySelectorAll(`#${id} .chip-o`).forEach((b) => b.addEventListener('click', () => { f(Number((b as HTMLElement).dataset.i)); redraw(); })); };
     el.addEventListener('click', (e) => {
       const t = (e.target as HTMLElement).closest('[data-act]') as HTMLElement | null;
-      if (n === 'title') { this.show('main'); return; }
+      if (n === 'title') { if (this.escena?.toca() !== false) this.show('main'); return; }
       if (!t) return;
       const act = t.dataset.act!;
       switch (act) {
@@ -317,11 +271,16 @@ export class Screens {
         case 'quick': case 'cup': case 'vitrina': case 'settings': case 'training': case 'daily': case 'guide': this.show(act as Name); break;
         case 'fs': void onFullscreenButton(); break;
         case 'credits': this.d.credits(); break;
+        case 'apertura': this.show('title', false); this.escena?.empieza(); break;
         case 'play': services.audio?.unlock(); services.audio?.play('go'); this.d.play({ ...c, seed: (Date.now() & 0xffff) + 1, ff: 1, autoplay: null, cup: false, knockout: false, training: false, drill: undefined, arc: 0 }); break;
         case 'trainGo': this.d.train(c.players, c.drill ?? 'todo'); break;
         case 'cupnew': startCup(store.data, store.data.cup.difficulty); store.save(); this.cupMatch(); break;
         case 'cupgo': this.cupMatch(); break;
-        case 'wipe': if (confirm('¿Borrar todo el progreso? No se puede deshacer.')) { Object.assign(store.data, defaultSave()); store.save(); redraw(); } break;
+        case 'wipe': {
+          // twice, so nobody loses everything with one finger
+          const tx = t.querySelector('span')!; if (t.classList.contains('seguro')) { Object.assign(store.data, defaultSave()); store.save(); redraw(); break; }
+          t.classList.add('seguro'); tx.textContent = '¿Seguro? Toca otra vez'; window.setTimeout(() => { if (t.isConnected) { t.classList.remove('seguro'); tx.textContent = 'Borrar todo'; } }, 3500); break;
+        }
       }
     });
     if (n === 'guide') bindGuide(el, this.gst, () => this.show('guide', false));
@@ -352,12 +311,20 @@ export class Screens {
     const s = store.data.settings, apply = (): void => { services.audio?.setVolumes(s.music, s.sfx, s.muted, s.crowd); store.save(); };
     for (const [id, key] of [['music', 'music'], ['sfx', 'sfx'], ['crowd', 'crowd']] as const) {
       const r = el.querySelector(`#${id}`) as HTMLInputElement | null; if (!r) continue;
-      r.addEventListener('input', () => { s[key] = Number(r.value) / 100; (el.querySelector(`#${id}v`) as HTMLElement).textContent = `${r.value}%`; apply(); });
+      r.addEventListener('input', () => { s[key] = Number(r.value) / 100; (el.querySelector(`#${id}v`) as HTMLElement).textContent = r.value; r.style.setProperty('--v', `${r.value}%`); apply(); });
     }
     chips('muted', (i) => { s.muted = i === 1; apply(); });
     chips('narr', (i) => { s.narrator = i === 0; c.narrator = s.narrator; set(); store.save(); });
     chips('replay', (i) => { s.replay = i === 0; c.replay = s.replay; set(); store.save(); });
+    // for whoever gets dizzy or is bothered by flashes: no shakes, no white pictures and no opening by itself
+    chips('calma', (i) => { s.reducedMotion = i === 1; c.reducedMotion = s.reducedMotion; set(); store.save(); });
+    chips('vibra', (i) => { s.vibra = i === 0; if (services.vibra) services.vibra.on = s.vibra; store.save(); });
     chips('speed', (i) => { s.speed = (['calma', 'nekketsu', 'turbo'] as const)[i]; c.speed = s.speed; store.save(); });
+    // the footballers: the sheets of the others are loaded now, and the screen comes back when they are in
+    el.querySelectorAll('#cast .chip-o').forEach((b) => b.addEventListener('click', () => {
+      const v: Cast = Number((b as HTMLElement).dataset.i) === 0 ? 'nuevos' : 'clasicos'; if (v === getCast()) return;
+      s.cast = v; store.save(); (b as HTMLElement).textContent = 'Cargando…'; switchCast(this.d.game, v, () => { this.escena?.olvida(); if (this.cur === n) redraw(); });
+    }));
     chips('traps', (i) => { s.traps = i === 0; c.traps = s.traps; set(); store.save(); });
     chips('look', (i) => { s.touchLook = (['suave', 'minimo', 'normal'] as const)[i]; this.d.touch.setLook(s.touchLook); store.save(); });
     chips('touchmode', (i) => { s.touchControls = (['auto', 'on', 'off'] as const)[i]; this.d.touch.setMode(s.touchControls); store.save(); });
@@ -381,14 +348,9 @@ export class Screens {
     if (!this.el || !this.cur) return;
     const t = e.target as HTMLElement | null;
     if (t && t.tagName === 'INPUT' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return;
-    if (this.cur === 'title') { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.show('main'); } return; }
+    if (this.cur === 'title') { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); if (this.escena?.toca() !== false) this.show('main'); } return; }
     if (e.key === 'Escape' || e.key === 'Backspace') { e.preventDefault(); if (this.cur !== 'main') this.back(); return; }
-    const items = [...this.el.querySelectorAll<HTMLElement>('button:not([disabled]), input[type=range]')].filter((b) => b.offsetParent !== null);
-    if (!items.length) return;
-    const i = items.indexOf(document.activeElement as HTMLElement);
-    const dir = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
-    if (dir) { e.preventDefault(); items[(i + dir + items.length) % items.length]!.focus(); }
+    if (e.key.startsWith('Arrow')) { e.preventDefault(); mueveFoco(this.el, e.key as Flecha); }
     else if ((e.key === 'Enter' || e.key === ' ') && document.activeElement && document.activeElement !== document.body && (document.activeElement as HTMLElement).tagName === 'BUTTON') { e.preventDefault(); (document.activeElement as HTMLElement).click(); }
   }
 }
-void kingdomOf;

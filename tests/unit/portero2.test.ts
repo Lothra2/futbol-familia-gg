@@ -33,7 +33,7 @@ describe('Thor de portero: ya no se queda mirando', () => {
       const { m, thor, foe } = scene(seed); put(foe, 70, MID + 12); give(m, foe);
       let ev = '';
       run(m, thor, 3, () => { for (const e of m.events) if (e.who === thor.id && (e.k === 'smother' || e.k === 'whiff')) ev = e.k; m.events = []; if (m.ball.owner === foe.id) { m.ball.x = foe.x - 8; m.ball.y = foe.y; } return ev !== ''; });
-      if (ev === 'smother') { got++; expect(m.ball.state).toBe('held'); expect(m.ball.owner).toBe(thor.id); expect(foe.state).toBe('stagger'); }
+      if (ev === 'smother') { got++; expect(m.ball.state).toBe('held'); expect(m.ball.owner).toBe(thor.id); expect(foe.state).toBe('tumble'); expect(foe.act?.bruces).toBe(true); }
       else { expect(ev).toBe('whiff'); missed++; expect(thor.act?.kind).toBe('dive'); }
     }
     expect(got).toBeGreaterThan(missed); expect(missed).toBeGreaterThan(0);

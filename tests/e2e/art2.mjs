@@ -1,4 +1,4 @@
-// The second art push: expressive faces, painted backdrops of the powers, second backdrops by hour, trophies and victory posters.
+// The art that is loaded at the start: the landscapes, the footballers and the trophies, and nothing of the first versions.
 import { startPreview, launch, openGame } from './lib.mjs';
 const srv = await startPreview();
 const b = await launch();
@@ -11,12 +11,12 @@ const ok = (name, cond, extra = '') => { console.log(cond ? 'PASS' : 'FAIL', nam
   await page.waitForFunction(() => window.__futbol?.match, null, { timeout: 20000 });
   const miss = await page.evaluate(() => {
     const t = window.__futbol.scene.textures, keys = [];
-    for (const c of ['sophie', 'alana', 'papa', 'mama', 'juandi', 'thor']) keys.push(`caras_${c}`);
-    for (const s of ['volcan', 'bosque', 'arrecife', 'nubes']) keys.push(`bg_${s}`, `bg2_${s}`);
-    return keys.filter((k) => !t.exists(k));
+    for (const c of ['sophie', 'alana', 'papa', 'mama', 'juandi', 'thor', 'riv_dragon_1', 'riv_buho_gk']) keys.push(`nk_${c}`);
+    for (const s of ['volcan', 'bosque', 'arrecife', 'nubes']) keys.push(`bg_${s}`);
+    return [...keys, 'bg2_volcan'].filter((k) => !t.exists(k)).concat(['caras_sophie', 'sophie', 'cine_riv_dragon_a', 'props_volcan'].filter((k) => t.exists(k)).map((k) => `sobra ${k}`));
   });
-  ok('caras y segundos fondos cargados', miss.length === 0, miss.join(','));
-  for (const f of ['ui/trofeo_copa', 'ui/trofeo_bosque', 'ui/trofeo_volcan', 'cine/win_sophie', 'cine/win_thor']) {
+  ok('muñecos y paisajes cargados, y nada de las primeras versiones', miss.length === 0, miss.join(','));
+  for (const f of ['ui/trofeo_copa', 'ui/trofeo_bosque', 'ui/trofeo_volcan']) {
     const r = await page.evaluate(async (u) => (await fetch(u)).status, `assets/${f}.png`);
     ok(`existe assets/${f}.png`, r === 200, String(r));
   }

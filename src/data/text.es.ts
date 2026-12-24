@@ -10,7 +10,7 @@ export const T_ES = {
   hud: { half1: '1T', half2: '2T', pos: { gk: 'POR', def: 'DEF', mid: 'MED', fwd: 'DEL' } as Record<string, string> },
   hints: { star: '¡Especial listo!', mash: '¡Aprieta los botones para levantarte!', fury: '¡SANGRE CALIENTE!', furyRival: '¡Los rivales se encienden!' },
   result: {
-    title: '¡Fin del partido!', win: '¡Qué partidazo, ganaron!', draw: '¡Empate! ¡Qué partidazo!', lose: '¡Casi casi! ¡La revancha es tuya!', again: 'Otra vez', menu: 'Menú', mvp: 'La mejor',
+    title: '¡Fin del partido!', win: '¡Qué partidazo, ganaron!', draw: '¡Empate! ¡Qué partidazo!', lose: '¡Casi casi! ¡La revancha es tuya!', again: 'Otra vez', menu: 'Menú', mvp: 'La figura',
     goals: (n: number) => (n === 1 ? '1 gol' : `${n} goles`),
   },
   menu: {

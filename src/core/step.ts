@@ -12,5 +12,7 @@ export class StepClock {
     if (n >= MAX_STEPS * Math.max(1, Math.ceil(ff))) this.acc = 0;
     return n;
   }
+  /** How much of the next step has already gone by (0 to 1): the picture is drawn that far between the last two (core/entre.ts). */
+  get fase(): number { return Math.min(1, this.acc / DT); }
   reset(): void { this.acc = 0; }
 }

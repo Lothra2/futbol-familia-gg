@@ -8,9 +8,11 @@ import { InputRouter } from './input/router';
 import { KeyboardInput } from './input/keyboard';
 import { TouchUI } from './input/touch';
 import { GamepadInput } from './input/gamepad';
+import { Vibra } from './input/vibra';
 import { services } from './app/services';
 import { Shell } from './app/shell';
 import { SaveStore } from './save/save';
+import { setCast } from './view/cast';
 import { AudioEngine } from './audio/engine';
 import { showSoundBoard } from './audio/board';
 import { blockZoomGestures, watchFullscreen } from './app/fullscreen';
@@ -20,6 +22,11 @@ declare global {
 }
 
 const params = new URLSearchParams(location.search);
+const store = new SaveStore();
+store.load();
+services.ropa = (id) => store.data.characters[id as keyof typeof store.data.characters]?.outfit ?? 'base';
+// which footballers to load (`?cast=clasicos` for the tests)
+setCast(params.get('cast') === 'clasicos' || (params.get('cast') === null && store.data.settings.cast === 'clasicos') ? 'clasicos' : 'nuevos');
 const layout = computeLayout(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
 
 const game = new Phaser.Game({
@@ -68,8 +75,7 @@ services.audio = audio;
 for (const ev of ['pointerdown', 'keydown', 'touchend'] as const) window.addEventListener(ev, () => audio.unlock(), { capture: true });
 const kb = new KeyboardInput(router);
 const touch = new TouchUI(router);
-const store = new SaveStore();
-store.load();
+services.touch = touch;
 /** A word at the top of the screen for a moment (a pad that connects or goes). */
 const toast = (text: string): void => {
   document.getElementById('toast')?.remove();
@@ -77,19 +83,25 @@ const toast = (text: string): void => {
   window.setTimeout(() => t.classList.add('out'), 2200); window.setTimeout(() => t.remove(), 2700);
 };
 const pad = new GamepadInput(router, () => { shell?.pauseNow(); touch.setPad(false); toast('CONTROL DESCONECTADO'); }, () => toast('CONTROL CONECTADO'));
-pad.onUse = () => touch.setPad(true);
+let conMando = false;
+pad.onUse = () => { conMando = true; touch.setPad(true); document.body.classList.add('mando'); };
+services.vibra = new Vibra(() => pad.mandos(), () => !conMando && touch.coarse); services.vibra.on = store.data.settings.vibra;
 // a finger on the glass brings the buttons of the screen back
-window.addEventListener('touchstart', () => touch.setPad(false), { passive: true, capture: true });
+window.addEventListener('touchstart', () => { conMando = false; touch.setPad(false); }, { passive: true, capture: true });
+// (with a pad, what has the focus is always marked: the browser only does it for a keyboard)
+window.addEventListener('pointerdown', () => document.body.classList.remove('mando'), { passive: true, capture: true });
 let shell: Shell;
 
 // the whole game is kept in the device (tools/precache.mjs writes the worker): after the first visit it plays with no connection
-if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').then((r) => r.update()).catch(() => {}); });
+// (a page inside a closed frame may not even ask for the worker: it throws, and the game has to start all the same)
+const worker = ((): ServiceWorkerContainer | null => { try { return location.protocol === 'https:' ? navigator.serviceWorker ?? null : null; } catch { return null; } })();
+if (worker) {
+  window.addEventListener('load', () => { worker.register('./sw.js').then((r) => r.update()).catch(() => {}); });
   // a new version finished downloading while the old one was on screen: it is loaded at once instead of at the next visit,
   // but never in the middle of a match (it waits for a menu)
-  const had = !!navigator.serviceWorker.controller;
+  const had = !!worker.controller;
   let fresh = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
+  worker.addEventListener('controllerchange', () => {
     if (!had || fresh) return;
     fresh = true;
     const inMatch = (): boolean => { const hud = document.getElementById('hud'); return !!hud && !hud.classList.contains('hidden') && !document.querySelector('#pause-menu, #result, #credits-screen'); };

@@ -66,6 +66,7 @@ export function makeTextures(scene: Phaser.Scene): void {
   });
   // where a high ball comes down: a small blinking cross on the ground
   tex(scene, 'land', 9, 5, (c) => { ['#.......#', '..#...#..', '....#....', '..#...#..', '#.......#'].forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') px(c, '#ffffff', x, y); })); });
+  tex(scene, 'brizna', 3, 3, (c) => { px(c, '#ffffff', 0, 1, 2, 2); px(c, '#ffffff', 2, 0, 1, 2); });
   tex(scene, 'dust', 4, 4, (c) => { px(c, PAL.cream, 1, 0, 2, 4); px(c, PAL.cream, 0, 1, 4, 2); });
   tex(scene, 'spark', 5, 5, (c) => { px(c, '#FFE45C', 2, 0, 1, 5); px(c, '#FFE45C', 0, 2, 5, 1); px(c, '#ffffff', 2, 2); });
   tex(scene, 'confetti', 3, 3, (c) => { px(c, '#ffffff', 0, 0, 2, 3); });

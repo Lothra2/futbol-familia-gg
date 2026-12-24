@@ -64,6 +64,9 @@ export function lookOf(move: MoveId, r: number, ux: number, uy: number, t: numbe
   }
 }
 
+/** The colour of each power: what it leaves behind, the aura of whoever loads it, the light it throws on the grass. */
+export const POWER_COL: Record<SpecialKind, number> = { arcoiris: 0xff5ea8, burbuja: 0x7fe0ff, canonazo: 0xffa02e, estrellas: 0xb47bff, carrera: 0x3fb6f2, relampago: 0xffe03a, llamarada: 0xff4a1e, ola: 0x2f9bff, picada: 0xd8f4ff, hojas: 0x4fd13a };
+
 /** The colours of the rainbow shot (the disc of Sophie flickers through all of them). */
 const RAINBOW_PALS = [PAL_HOT.rosa, PAL_HOT.rayo, PAL_HOT.hoja, PAL_HOT.agua, PAL_HOT.lila];
 
@@ -73,7 +76,7 @@ export function moveOfPower(kind: SpecialKind, tau: number, falling: boolean): M
   switch (kind) {
     case 'arcoiris': return 'disco';
     case 'burbuja': return 'burbuja';
-    case 'canonazo': return tau < 0.14 ? 'gigante' : 'bala';
+    case 'canonazo': return 'bala';
     case 'estrellas': return tau < 0.18 ? 'estrella' : 'triple';
     case 'relampago': return 'rayo';
     case 'carrera': return 'carrera';
@@ -86,8 +89,25 @@ export function moveOfPower(kind: SpecialKind, tau: number, falling: boolean): M
 /** The look of the ball of a power: its move, in its colours (a power is bigger than a ball of every day). */
 export function lookOfPower(kind: SpecialKind, r: number, ux: number, uy: number, t: number, tau: number, falling: boolean): Look {
   const big = r + 2 + (Math.floor(t * 15) % 2), look = lookOf(moveOfPower(kind, tau, falling), kind === 'burbuja' ? r : big, ux, uy, t, tau);
-  if (kind === 'arcoiris') look.pals = RAINBOW_PALS;
+  if (kind === 'arcoiris') { look.pals = RAINBOW_PALS; look.shape = { ...look.shape, sy: Math.max(0.55, look.shape.sy ?? 1) }; }   // (never so thin that it is lost in its rainbow)
   return look;
+}
+
+/** The ball is rubber: how it looks `t` s after a knock of strength `A` (0 to 1). Flat against what it hit, then long, then a little flat again,
+ *  and round once more in a third of a second. `a`: its size along the knock; `c`: across it (it never gains or loses leather). Pure. */
+export const GOMA_T = 0.34;
+export function goma(t: number, A: number): { a: number; c: number } {
+  if (t < 0 || t >= GOMA_T || A <= 0) return { a: 1, c: 1 };
+  const a = 1 - 0.46 * Math.min(1, A) * Math.exp(-8 * t) * Math.cos(t * 33);
+  return { a, c: 1 / Math.sqrt(a) };
+}
+/** A kick, on the ball: flat against the boot for an instant, then shot out like a drop, longer the harder it was hit (`k` 0 to 1). `sx` along its
+ *  way, `sy` across it, `taper` thin behind. After `PATADA_T` it is what its speed says (stretchOf). Pure. */
+export const APLASTA_T = 0.04, PATADA_T = 0.26;
+export function patada(t: number, k: number): { sx: number; sy: number; taper: number } {
+  if (t < APLASTA_T) { const a = 1 - 0.16 - 0.34 * k; return { sx: a, sy: 1 / Math.sqrt(a), taper: 0 }; }
+  const e = Math.max(0, 1 - (t - APLASTA_T) / (PATADA_T - APLASTA_T)), sx = 1 + 1.1 * k * e * (2 - e);
+  return { sx, sy: 1 / Math.sqrt(sx), taper: 0.42 * k * e };
 }
 
 /** What a kick of the match does to the ball, and for how long (s) it shows while the ball still flies faster than `min` px/s on the screen. */

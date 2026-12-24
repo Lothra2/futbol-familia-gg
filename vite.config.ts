@@ -2,8 +2,8 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   base: './',
-  // a new version on every build for the files in public/assets (src/asset.ts)
-  define: { __V__: JSON.stringify(Date.now().toString(36)) },
+  // a new version on every build for the files in public/assets (src/asset.ts). SIN_VERSION=1: plain names, for a private link that keeps each version in its own place
+  define: { __V__: JSON.stringify(process.env.SIN_VERSION ? '' : Date.now().toString(36)) },
   build: {
     target: 'es2019',
     // the bundles with a hash in the name go to build/ (cached for a year); public/assets keeps its fixed names and is revalidated

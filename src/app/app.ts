@@ -21,6 +21,7 @@ import { applyDaily } from './daily';
 import { cupMatchResult } from './cup';
 import { showResult, showCredits } from '../ui/result';
 import { showTrainingDone } from '../ui/trainingPanel';
+import { Maestro } from '../view/maestro';
 import { runCoach } from '../ui/guide';
 import type { Match } from '../core/state';
 import type { MatchScene } from '../view/scenes/MatchScene';
@@ -37,7 +38,7 @@ export class App {
   private test: Partial<MatchConfig> | null = null;
 
   constructor(private game: Phaser.Game, private router: InputRouter, private touch: TouchUI, private kb: KeyboardInput, private pad: GamepadInput, private store: SaveStore) {
-    services.app = { again: () => this.again(), menu: () => this.showMenu(), finish: (m) => this.finish(m), trainingDone: () => this.trainingDone(), touchLook: () => this.lookName(), cycleTouchLook: () => this.cycleLook(), coach: (sc) => this.coach(sc) };
+    services.app = { again: () => this.again(), menu: () => this.showMenu(), finish: (m) => this.finish(m), trainingDone: () => this.trainingDone(), touchLook: () => this.lookName(), cycleTouchLook: () => this.cycleLook(), coach: (sc) => this.coach(sc), maestro: () => { const c = this.cfg; return c.clases && !c.training && !c.autoplay && !c.fastForward && c.ff === 1 ? new Maestro(this.store.data.stats.clases, () => this.store.save(), c.players === 1 && !this.touch.coarse) : null; } };
     this.screens = new Screens({ game, store, touch, cfg: () => this.cfg, setCfg: (c) => { this.cfg = c; }, play: (c) => this.startMatch(c, true), train: (n, d) => this.startTraining(n, d), credits: () => this.credits() });
   }
   setShell(s: Shell): void { this.shell = s; }
@@ -50,7 +51,7 @@ export class App {
     if (q.has('autoplay') && q.get('mode') !== 'quick') { const a = q.get('autoplay'); this.test = { autoplay: a === 'sophie' || a === 'quieto' ? (a as BotKind) : 'nina5', ff: Math.max(1, Number(q.get('ff')) || 1), ...(Number(q.get('half')) > 0 ? { half: Number(q.get('half')) } : {}) }; }
     this.cfg = { ...defaultConfig(), controls: [s.controls[0], s.controls[1]], difficulty: s.difficulty, half: s.halfLength, mirror: s.mirrorP2 };
     if (q.get('mode') === 'quick') {
-      const c = this.cfg;
+      const c = this.cfg; c.clases = q.get('clases') === '1';
       c.players = q.get('players') === '2' ? 2 : 1;
       const ctl = (q.get('controls') ?? '').split(',').filter((x) => x === 'easy' || x === 'full') as ('easy' | 'full')[];
       if (ctl.length) c.controls = [ctl[0], ctl[1] ?? ctl[0]];
@@ -74,7 +75,11 @@ export class App {
       const fo = q.get('formation'); if (fo === '2-1-2' || fo === '1-2-2' || fo === '2-2-1') c.formation = fo;
       const wx = q.get('weather'); if (wx === 'sol' || wx === 'lluvia' || wx === 'viento') c.weather = wx;
       this.startMatch(c);
-    } else { this.cfg.cine = 'full'; this.showMenu(q.get('menu') === 'main' ? 'main' : 'title'); }
+    } else {
+      // the first time on this device the opening goes before the title (`?intro=on` always, `?intro=off` never)
+      const in0 = q.get('intro'); this.screens.intro = in0 === 'on' || (in0 !== 'off' && !this.test && !this.store.data.stats.intro);
+      this.cfg.cine = 'full'; this.showMenu(q.get('menu') === 'main' ? 'main' : 'title');
+    }
   }
 
   /** Matches that start from the menu show the tour of the controls the first time. */
@@ -87,7 +92,7 @@ export class App {
       const k = KINGDOMS.find((q) => q.species === cfg0.rival), sq = lineup(cleanSquad(cfg0.squad));
       if (k) {
         this.screens.close();
-        showVs({ us: T_ES.teams.family, them: k.team, place: k.name, style: k.style, color: k.color, kingdom: k.id, ours: ['thor', ...sq], theirs: [`riv_${k.species}_gk`, ...[1, 2, 3, 4, 5].map((i) => `riv_${k.species}_${i}`)], avatar: (id, s) => this.screens.avatar(id, s), sfx: (n) => services.audio?.play(n) }, () => this.startMatch(cfg0, false, true));
+        showVs(this.game, { us: T_ES.teams.family, them: k.team, place: k.name, style: k.style, kingdom: k.id, capitan: cfg0.chars?.[0], ours: ['thor', ...sq], theirs: [`riv_${k.species}_gk`, ...[1, 2, 3, 4, 5].map((i) => `riv_${k.species}_${i}`)] }, () => this.startMatch(cfg0, false, true));
         return;
       }
     }
@@ -138,11 +143,14 @@ export class App {
     a?.play(cup?.kind === 'champion' ? 'champion' : m.score[0] > m.score[1] || (m.score[0] === m.score[1] && m.penWinner === 0) ? 'win' : m.score[0] === m.score[1] ? 'draw' : 'lose');
     if (cup?.kind === 'champion') { const sc = this.game.scene.getScene('Match') as MatchScene | null; if (sc) sc.ceremony = true; }
     const av = (id: string, scale: number): string => this.screens.avatar(id, scale);
+    const esc = this.game.scene.getScene('Match') as MatchScene | null;
     showResult(m, cfg, res, cup, {
-      avatar: av, xpOf: (id) => save.characters[id].xp,
+      avatar: av, xpOf: (id) => save.characters[id].xp, gente: esc?.reparto?.() ?? [], suave: cfg.reducedMotion,
+      // (once the picture covers it, the match is not drawn any more)
+      tapado: () => { if (document.getElementById('result')) this.game.scene.getScene('Match')?.sys.setVisible(false); },
       onAgain: () => this.again(), onMenu: () => this.showMenu(),
       onNext: () => { document.getElementById('result')?.remove(); this.screens.cupMatch(); },
-      onCredits: () => { document.getElementById('result')?.remove(); showCredits(() => this.showMenu()); },
+      onCredits: () => { document.getElementById('result')?.remove(); showCredits(this.game, () => this.showMenu()); },
     }, daily);
   }
 
@@ -152,10 +160,10 @@ export class App {
     if (!this.coachNext || st.guideSeen || cfg.autoplay || !sc.match.humans.length) return;
     this.coachNext = false;
     sc.setPaused(true); this.router.releaseAll();
-    runCoach({ touch: this.touch.coarse, easy: cfg.controls[0] === 'easy' }, () => { st.guideSeen = true; this.store.save(); sc.setPaused(false); });
+    runCoach(this.game, { touch: this.touch.coarse, easy: cfg.controls[0] === 'easy' }, () => { st.guideSeen = true; this.store.save(); this.router.releaseAll(); sc.setPaused(false); });
   }
 
-  credits(): void { showCredits(() => undefined); }
+  credits(): void { showCredits(this.game, () => undefined); }
 
   /** The practice session with Thor (M12). */
   startTraining(players: 1 | 2, drill: 'todo' | 'penal' = 'todo'): void {
@@ -174,7 +182,7 @@ export class App {
   trainingDone(): void {
     this.store.data.stats.trainingDone = true; this.store.save();
     services.audio?.play('win');
-    window.setTimeout(() => { if (this.cfg.training && !document.getElementById('result')) showTrainingDone(() => undefined, () => this.showMenu()); }, 1300);
+    window.setTimeout(() => { if (this.cfg.training && !document.getElementById('result')) showTrainingDone(this.game, () => undefined, () => this.showMenu()); }, 1300);
   }
 
   private persist(): void {

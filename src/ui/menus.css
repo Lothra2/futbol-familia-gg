@@ -1,0 +1,222 @@
+/* The screens inside the menu (quick match, Cup, practice, Vitrina, settings, challenges, guide) and the windows over the match (pause, end of the
+   practice, tour, credits). Behind them there is a kingdom alive (ui/escena.ts) and inside the boxes little living pictures (ui/vivos.ts), so everything
+   is measured in pixels of that drawing: --px is how many css px one of them takes. */
+#ui.nesui {
+  --px: 2px;   /* (until the drawings are measured) */
+  --u: calc(var(--px, 2px) * .45 + .9px); --b: max(2px, calc(var(--px, 2px) * .9)); --nes: clamp(7.5px, 1.45vh, 13px); --txt: clamp(13px, 2.2vh, 20px);
+  --cielo: #9fc8ff; --oro: #ffd447; --tinta: #1a1230; --caja: rgba(24, 34, 96, .94); --hondo: #0c1238;
+}
+#ui.nesui .menu2.dentro { display: grid; grid-template: calc(30 * var(--px)) minmax(0, 1fr) auto / minmax(0, 1fr); gap: 0; overflow: hidden; letter-spacing: 0; background: #182260 !important;
+  padding: max(3px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(5px, calc(env(safe-area-inset-bottom) * .6)) max(10px, env(safe-area-inset-left)); }
+#ui.nesui .dentro > :not(.tcv) { position: relative; z-index: 2; } #ui.nesui .dentro > .mhead { grid-area: 1 / 1; } #ui.nesui .dentro > .cuerpo { grid-area: 2 / 1; } #ui.nesui .dentro > .mfoot { grid-area: 3 / 1; }
+#ui.nesui .dentro .mhead { display: flex; align-items: center; gap: calc(6 * var(--u)); margin: 0; min-width: 0; }
+.let { display: block; image-rendering: pixelated; flex: none; }
+#ui.nesui .dentro .btn.back { width: calc(26 * var(--px)); height: calc(22 * var(--px)); min-height: 34px; min-width: 40px; padding: 0; flex: none; color: var(--oro); }
+#ui.nesui .btn.back svg { width: calc(14 * var(--px)); height: calc(12 * var(--px)); display: block; margin: auto; }
+/* what scrolls, and the arrow that says there is more below */
+#ui.nesui .cuerpo { min-height: 0; overflow: hidden auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; scrollbar-width: none; padding: calc(7.5 * var(--u)) calc(3 * var(--u)) calc(5 * var(--u)); display: grid; gap: calc(9.5 * var(--u)) calc(7 * var(--u)); align-content: start; }
+.cuerpo::-webkit-scrollbar { display: none; }
+#ui.nesui .dentro::after { content: ''; grid-area: 2 / 1 / 4 / 1; align-self: end; justify-self: center; position: relative; z-index: 4; width: calc(18 * var(--px)); height: calc(12 * var(--px)); opacity: 0; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 12' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h18v5h-2v2h-2v2h-2v2h-2v1H8v-1H6V9H4V7H2V5H0z' fill='%231a1230'/%3E%3Cpath d='M2 1h14v3h-2v2h-2v2h-2v2H8V8H6V6H4V4H2z' fill='%23ffd447'/%3E%3C/svg%3E") center / 100% 100%; }
+#ui.nesui .dentro:has(> .mfoot)::after { justify-self: end; margin: 0 9% calc(8 * var(--u)) 0; }
+#ui.nesui .dentro.mas > :is(.cuerpo, .gbody) { --m: linear-gradient(#000 calc(100% - 9 * var(--u)), rgba(0, 0, 0, .66) 0 calc(100% - 6 * var(--u)), rgba(0, 0, 0, .33) 0 calc(100% - 3 * var(--u)), transparent 0); -webkit-mask-image: var(--m); mask-image: var(--m); }
+#ui.nesui .dentro.mas::after { opacity: 1; animation: masabajo .9s steps(1, end) infinite; }
+@keyframes masabajo { 0%, 50% { transform: none; } 51%, 100% { transform: translateY(calc(2 * var(--u))); } }
+#ui.nesui .dentro .mfoot { display: flex; justify-content: center; gap: calc(8 * var(--u)); padding: calc(3 * var(--u)) 0 var(--b); }
+#ui.nesui .dentro .mfoot .btn { min-height: calc(22 * var(--u)); min-width: calc(110 * var(--u)); font-size: calc(var(--nes) * 1.35); }
+#ui.nesui .dentro .mfoot .go { min-width: calc(170 * var(--u)); }
+
+/* ---------- the boxes ---------- */
+#ui.nesui .cj { position: relative; min-width: 0; background: var(--caja); border: var(--b) solid #fff; box-shadow: 0 0 0 var(--b) var(--tinta), 0 calc(3 * var(--u)) 0 var(--b) rgba(11, 7, 36, .55); padding: calc(6 * var(--u)) calc(5 * var(--u)) calc(5 * var(--u)); color: #fff; }
+#ui.nesui .cj:has(> .tt) { padding-top: calc(9 * var(--u)); }
+#ui.nesui .tt { position: absolute; z-index: 3; top: calc(-7 * var(--u)); left: calc(5 * var(--u)); height: calc(12 * var(--u)); min-height: 17px; margin: 0; padding: 0 calc(5 * var(--u)); display: flex; align-items: center; background: linear-gradient(#e2447c 0 18%, #c4285e 18% 82%, #951a48 82%); box-shadow: 0 0 0 var(--b) var(--tinta); transform: skewX(-14deg); font: 400 var(--nes)/1 'NES', monospace; text-transform: none; color: #fff; white-space: nowrap; }
+#ui.nesui .tt .pi { width: 1.5em; height: 1.5em; margin: 0 .5em 0 -.1em; vertical-align: 0; color: var(--oro); }
+/* a row: what it is, and what can be chosen */
+#ui.nesui .fila { display: flex; align-items: center; gap: calc(4 * var(--u)); min-width: 0; padding: calc(1.2 * var(--u)) 0; }
+#ui.nesui .fila .lb { flex: 0 0 var(--lb, 9.4em); font: 400 var(--nes)/1.25 'NES', monospace; color: var(--cielo); display: flex; align-items: center; min-width: 0; }
+#ui.nesui .fila .lb .pi { width: 1.9em; height: 1.9em; margin: 0 .6em 0 0; color: #fff; opacity: .85; }
+#ui.nesui .dentro .chips { flex: 1 1 0; display: flex; flex-wrap: nowrap; gap: var(--b); margin: 0; padding: var(--b); background: var(--hondo); box-shadow: 0 0 0 var(--b) #4c62b8; min-width: 0; justify-content: stretch; }
+#ui.nesui .dentro .chips .chip-o { flex: 1 1 auto; min-width: 0; min-height: calc(17 * var(--u)); padding: 0 calc(1.6 * var(--u)); border: 0; border-radius: 0; background: #1a2560; color: #dbe6ff; font: 700 var(--txt)/1 'Pixelify', sans-serif; white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: .35em; }
+#ui.nesui .dentro .chips .chip-o.sel { background: linear-gradient(#fff6b8 0 9%, #ffd447 9% 78%, #ffa42e 78%); color: var(--tinta); }
+#ui.nesui .dentro .chips .chip-o.sel::before { content: none; }
+@media (hover: hover) { #ui.nesui .dentro .chips .chip-o:not(.sel):hover { background: #2c3c8c; color: #fff; } #ui.nesui .dentro .card.k:hover:not(.sel) { border-color: #fff; } }
+/* what has the focus: for a keyboard, and for a pad (body.mando, main.ts) also after a finger */
+#ui.nesui :is(.dentro, .panel, .finpie, .credits) :is(.chip-o, .btn, .card, .spot, .traje, input):focus-visible, body.mando #ui.nesui :is(.dentro, .panel, .finpie, .credits) :is(.chip-o, .btn, .card, .spot, .traje, input):focus { outline: var(--b) solid #fff; outline-offset: var(--b); z-index: 4; }
+/* and the ball that points at the buttons with words (bolita.png: ten pictures of one turn of the ball of the game) */
+#ui.nesui :is(.panel, .mfoot, .finpie) .btn { position: relative; }
+#ui.nesui :is(.panel, .mfoot, .finpie, .credits) .btn:focus-visible::before, body.mando #ui.nesui :is(.panel, .mfoot, .finpie, .credits) .btn:focus::before { content: ''; position: absolute; left: calc(-9 * var(--px)); top: 50%; width: calc(14 * var(--px)); height: calc(14 * var(--px)); margin-top: calc(-7 * var(--px)); background: url('./bolita.png') 0 0 / 1000% 100%; image-rendering: pixelated; animation: rueda .7s steps(10) infinite; }
+@keyframes rueda { to { background-position-x: 111.111%; } }
+#ui.nesui .dentro p { margin: 0; font: 400 var(--txt)/1.25 'Pixelify', sans-serif; color: #dbe6ff; }
+#ui.nesui .dentro p b { font-weight: 700; color: var(--oro); }
+/* the little living pictures */
+.vivo { position: absolute; inset: 0; overflow: hidden; display: block; pointer-events: none; } .vivo > canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; display: block; }
+/* the head of somebody, to choose him */
+.cab { display: block; flex: none; width: calc(var(--w) * var(--kh)); height: calc(var(--h) * var(--kh)); background-size: calc(var(--a) * var(--kh)) auto; background-position: calc(var(--x) * var(--kh) * -1) calc(var(--y) * var(--kh) * -1); background-repeat: no-repeat; image-rendering: pixelated; }
+/* the accent of a capital letter of the NES type (ui/lienzo.ts, nes) */
+.ac { position: relative; text-decoration: none; font: inherit; } .ac::before { content: ''; position: absolute; left: .5em; top: -.32em; width: .25em; height: .125em; background: currentColor; box-shadow: -.125em .125em 0 currentColor; }
+/* a bar that fills up */
+#ui.nesui .dentro .xp { height: max(7px, calc(4 * var(--u))); border: 0; border-radius: 0; background: var(--hondo); box-shadow: 0 0 0 var(--b) #4c62b8; overflow: hidden; margin: 0 var(--b); }
+#ui.nesui .dentro .xp i { display: block; height: 100%; background: linear-gradient(#c8ff8a 0 35%, #5ddb43 35% 75%, #2f9a3a 75%); }
+
+/* ---------- the team: half a pitch with the five and Thor, and how they play ---------- */
+#ui.nesui .wroom { display: flex; gap: calc(6 * var(--u)); align-items: stretch; flex-wrap: nowrap; }
+#ui.nesui .dentro .wroom .board { position: relative; flex: 0 0 min(calc(114 * var(--px)), 30.5vw); width: auto; height: auto; min-height: calc(96 * var(--px)); aspect-ratio: auto; background: none; border: 0; box-shadow: 0 0 0 var(--b) var(--tinta), 0 0 0 calc(var(--b) * 2) #8aa0d8; border-radius: 0; margin: calc(var(--b) * 2); overflow: visible; }
+#ui.nesui .wroom .spot { position: absolute; width: calc(29 * var(--px)); height: calc(48 * var(--px)); transform: translate(-50%, calc(-100% + 9.5 * var(--px))); display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 0; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+#ui.nesui .wroom .spot b { font: 700 calc(var(--txt) * .82)/1 'Pixelify', sans-serif; color: #fff; background: rgba(26, 18, 48, .88); border-radius: 0; margin: 0; padding: 1px .3em 1px; white-space: nowrap; }
+#ui.nesui .wroom .spot em { display: none; }
+#ui.nesui .wroom .spot.sel b { background: var(--oro); color: var(--tinta); }
+#ui.nesui .wroom .spot.gk { cursor: default; }
+#ui.nesui .wroom .elige .spot:not(.sel):not(.gk) b { box-shadow: 0 0 0 1px var(--oro); }
+#ui.nesui .wroom .wopts { flex: 1 1 calc(var(--txt) * 12.2); min-width: 0; width: calc(var(--txt) * 12.2); display: flex; flex-direction: column; justify-content: space-between; gap: calc(2 * var(--u)); }
+#ui.nesui .wroom .wopts .fila { flex-direction: column; align-items: stretch; gap: calc(3 * var(--u)); padding: 0 var(--b) var(--b); } #ui.nesui .wroom .wopts .fila .lb { flex: none; }
+#ui.nesui .wroom .wopts .chips { flex: none; } #ui.nesui .wroom .wopts .chip-o { padding: 0 .2em; min-height: calc(16 * var(--u)); }
+#ui.nesui .dentro .pista { font-size: calc(var(--txt) * .92); line-height: 1.1; min-height: 2.2em; }
+
+/* ---------- quick match ---------- */
+#ui.nesui .rapido { grid-template: 'rival reglas' max-content 'equipo reglas' 1fr / max-content minmax(0, 1fr); }
+#ui.nesui .rival { grid-area: rival; } #ui.nesui .rapido .equipo { grid-area: equipo; } #ui.nesui .reglas { grid-area: reglas; --lb: 9.2em; display: flex; flex-direction: column; gap: calc(1.5 * var(--u)); }
+#ui.nesui .rv { display: flex; gap: calc(7 * var(--u)); width: 0; min-width: 100%; }
+#ui.nesui .dentro .cards { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(5 * var(--u)); }
+#ui.nesui .dentro .card.k { position: relative; min-width: 0; height: calc(53 * var(--px)); padding: 0; border: 0; border-radius: 0; background: var(--hondo); box-shadow: 0 0 0 var(--b) #7f95d6; display: flex; align-items: flex-start; overflow: visible; cursor: pointer; touch-action: manipulation; }
+#ui.nesui .dentro .card.k b { position: relative; z-index: 2; width: 100%; padding: .16em 0 .2em; text-align: center; font: 700 calc(var(--txt) * .88)/1 'Pixelify', sans-serif; letter-spacing: -.01em; white-space: nowrap; color: #dbe6ff; background: rgba(20, 14, 52, .88); }
+#ui.nesui .dentro .card.k.sel { box-shadow: 0 0 0 var(--b) var(--oro), 0 0 0 calc(var(--b) * 2) var(--tinta), 0 0 0 calc(var(--b) * 3) var(--oro); z-index: 2; } #ui.nesui .dentro .card.k.sel b { background: linear-gradient(#fff6b8 0 9%, #ffd447 9% 78%, #ffa42e 78%); color: var(--tinta); }
+#ui.nesui .dentro .card.k u { position: absolute; z-index: 3; bottom: calc(2 * var(--u)); right: calc(2 * var(--u)); text-decoration: none; color: var(--oro); background: rgba(20, 14, 52, .8); font-size: var(--txt); line-height: 0; padding: 1px; } #ui.nesui .card.k u .pi { margin: 0; vertical-align: 0; width: 1.2em; height: 1.2em; }
+#ui.nesui .dentro .caras { --kh: calc(var(--px) * .8); } #ui.nesui .dentro .caras .chip-o { flex: 1 1 0; flex-direction: column; gap: 0; padding: calc(1 * var(--u)) 0 0; font-size: calc(var(--txt) * .84); justify-content: flex-end; overflow: hidden; } #ui.nesui .caras .chip-o span { line-height: 1.1; padding-bottom: .1em; } #ui.nesui .caras .chip-o:not(.sel) .cab { filter: brightness(.62) saturate(.7); }
+/* how the rivals play, with the face of their captain */
+#ui.nesui .ficha { position: relative; flex: none; min-height: calc(40 * var(--px)); padding-left: calc(46 * var(--px) + 6 * var(--u)); display: flex; flex-direction: column; justify-content: center; gap: .3em; min-width: 0; }
+#ui.nesui .ficha .vivo { right: auto; width: calc(46 * var(--px)); box-shadow: 0 0 0 var(--b) var(--tinta); }
+#ui.nesui .ficha b { font: 400 calc(var(--nes) * 1.15)/1.2 'NES', monospace; color: var(--oro); } #ui.nesui .ficha span { font: 400 var(--nes)/1.25 'NES', monospace; color: var(--cielo); } #ui.nesui .rv .ficha { width: 30%; display: none; }
+
+/* ---------- the Cup ---------- */
+#ui.nesui .copa { grid-template: 'camino camino' max-content 'info equipo' 1fr / minmax(0, 1fr) max-content; }
+#ui.nesui .dentro .path { grid-area: camino; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(9 * var(--u)); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; } #ui.nesui .copa .info { grid-area: info; display: flex; flex-direction: column; justify-content: flex-start; gap: calc(3 * var(--u)); } #ui.nesui .copa .equipo { grid-area: equipo; }
+#ui.nesui .dentro .st { height: calc(58 * var(--px)); padding: 0; min-width: 0; opacity: 1; animation: none; border: 0; border-radius: 0; background: var(--hondo); box-shadow: 0 0 0 var(--b) #7f95d6, 0 0 0 calc(var(--b) * 2) var(--tinta); display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; text-align: center; }
+#ui.nesui .dentro .st .vivo { position: relative; inset: auto; flex: 1 1 0; min-height: 0; }
+#ui.nesui .dentro .st.cur { box-shadow: 0 0 0 var(--b) var(--oro), 0 0 0 calc(var(--b) * 2) var(--tinta), 0 0 0 calc(var(--b) * 3) var(--oro); } #ui.nesui .dentro .st.done { box-shadow: 0 0 0 var(--b) #5ddb43, 0 0 0 calc(var(--b) * 2) var(--tinta); }
+#ui.nesui .dentro .st b, #ui.nesui .dentro .st em { position: relative; z-index: 2; background: rgba(20, 14, 52, .86); font: 700 var(--txt)/1 'Pixelify', sans-serif; padding: .2em 0 0; color: #fff; } #ui.nesui .dentro .st em { font-weight: 400; font-size: calc(var(--txt) * .84); color: var(--cielo); padding: .05em 0 .25em; }
+#ui.nesui .dentro .st.cur b, #ui.nesui .dentro .st.cur em { background: linear-gradient(#ffd447, #ffc23a); color: var(--tinta); } #ui.nesui .dentro .st.cur em { background: linear-gradient(#ffc23a, #ffa42e); }
+#ui.nesui .dentro .st .num { position: absolute; z-index: 3; top: calc(-4 * var(--px)); left: calc(-3 * var(--px)); width: calc(13 * var(--px)); height: calc(13 * var(--px)); border: 0; border-radius: 0; background: var(--kc); box-shadow: 0 0 0 var(--b) var(--tinta), 0 0 0 calc(var(--b) * 2) #fff; font: 400 calc(var(--nes) * 1.1)/1 'NES', monospace; color: #fff; text-shadow: 1px 1px 0 var(--tinta); display: flex; align-items: center; justify-content: center; }
+#ui.nesui .dentro .st .sello { position: absolute; z-index: 3; top: calc(2 * var(--u)); right: 0; padding: .45em .6em; background: #c4285e; box-shadow: 0 0 0 var(--b) var(--tinta); font: 400 calc(var(--nes) * .92)/1 'NES', monospace; color: #fff; } #ui.nesui .st.done .sello { background: #2f9a3a; } #ui.nesui .st.cur .sello { background: var(--oro); color: var(--tinta); animation: late 1.1s steps(1, end) infinite; } #ui.nesui .st.lock .sello { background: #2a2f6a; color: #b0c4f0; } .cand { width: 1.4em; height: 1.54em; display: block; }
+/* the road from one to the next */
+#ui.nesui .dentro .st + .st::before { content: ''; position: absolute; top: 46%; left: calc(-9 * var(--u)); width: calc(9 * var(--u)); height: calc(5 * var(--u)); margin-left: 0; background: repeating-linear-gradient(90deg, var(--tinta) 0 calc(1 * var(--u)), #ffd447 calc(1 * var(--u)) calc(4 * var(--u))); box-shadow: 0 calc(-1 * var(--u)) 0 var(--tinta), 0 var(--u) 0 var(--tinta); }
+#ui.nesui .copa .gr { font-size: calc(var(--txt) * 1.12); color: #fff; } #ui.nesui .copa .ch { font-size: calc(var(--txt) * .9); color: #b0c4f0; } #ui.nesui .copa .info .fila { --lb: 6.4em; }
+
+/* ---------- the Vitrina ---------- */
+#ui.nesui .vitrina { grid-template: 'gente gente' max-content 'copas lado' max-content / minmax(0, 1.35fr) minmax(0, 1fr); }
+#ui.nesui .gente { grid-area: gente; } #ui.nesui .copas { grid-area: copas; } #ui.nesui .vitrina .lado { grid-area: lado; display: flex; flex-direction: column; gap: calc(10 * var(--u)); min-width: 0; } #ui.nesui .premios { flex: 1; }
+#ui.nesui .fichas { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: calc(4 * var(--u)); }
+#ui.nesui .dentro .vc { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: calc(44 * var(--px)) 0 0; border: 0; box-shadow: 0 0 0 var(--b) var(--tinta); background: var(--hondo); min-width: 0; } #ui.nesui .vc .vivo { bottom: auto; height: calc(44 * var(--px)); }
+#ui.nesui .dentro .vt { display: flex; flex-direction: column; gap: calc(2 * var(--u)); padding: calc(3 * var(--u)) calc(3 * var(--u)) calc(3 * var(--u)); min-width: 0; } #ui.nesui .dentro .vn { display: flex; align-items: center; justify-content: space-between; gap: .4em; }
+#ui.nesui .dentro .vn b { font: 700 calc(var(--txt) * 1.1)/1 'Pixelify', sans-serif; color: #fff; } #ui.nesui .dentro .lv { background: var(--oro); color: var(--tinta); border: 0; border-radius: 0; font: 400 var(--nes)/1 'NES', monospace; padding: .3em .35em .25em; }
+#ui.nesui .dentro .vt small { font: 400 calc(var(--txt) * .82)/1 'Pixelify', sans-serif; color: #b0c4f0; }
+#ui.nesui .trajes { display: flex; gap: calc(2 * var(--u)); align-items: stretch; min-height: calc(17 * var(--u)); } #ui.nesui .traje { position: relative; flex: 1 1 0; min-width: 0; min-height: calc(17 * var(--u)); padding: 0; border: 0; background: #1a2560; cursor: pointer; touch-action: manipulation; display: flex; align-items: center; justify-content: center; } #ui.nesui .traje svg { width: calc(14 * var(--u)); height: calc(12 * var(--u)); display: block; }
+#ui.nesui .traje.sel { background: var(--oro); box-shadow: 0 0 0 var(--b) #fff; } #ui.nesui .traje.off { cursor: default; } #ui.nesui .traje.off svg { filter: brightness(0) opacity(.5); } #ui.nesui .traje u { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-decoration: none; font: 400 calc(var(--nes) * .92)/1 'NES', monospace; color: #9fb4ea; }
+#ui.nesui .paradas { flex: 1; display: flex; align-items: center; justify-content: center; gap: .4em; font: 400 calc(var(--txt) * .9)/1 'Pixelify', sans-serif; color: #b0c4f0; background: #1a2560; } #ui.nesui .dentro .paradas b { font: 400 calc(var(--nes) * 1.2)/1 'NES', monospace; color: var(--oro); }
+#ui.nesui .copas .vivo { position: relative; inset: auto; height: calc(68 * var(--px)); box-shadow: 0 0 0 var(--b) var(--tinta); }
+#ui.nesui .dentro .tros { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; margin-top: calc(3 * var(--u)); text-align: center; } #ui.nesui .dentro :is(.tro, .bigcup) { display: block; margin: 0; padding: 0; border: 0; opacity: 1; background: none; font: 400 calc(var(--txt) * .84)/1 'Pixelify', sans-serif; color: #8296cc; } #ui.nesui .dentro :is(.tro, .bigcup).got { color: var(--oro); }
+#ui.nesui .dentro .recs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: calc(2 * var(--u)); text-align: center; font: 400 calc(var(--txt) * .84)/1 'Pixelify', sans-serif; color: #b0c4f0; } #ui.nesui .dentro .recs b { display: block; font: 400 calc(var(--nes) * 1.6)/1.3 'NES', monospace; color: #fff; }
+#ui.nesui .dentro .prizes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(3 * var(--u)) calc(5 * var(--u)); font: 400 calc(var(--txt) * .9)/1.05 'Pixelify', sans-serif; color: #dbe6ff; } #ui.nesui .prizes span { display: flex; align-items: center; gap: .5em; } #ui.nesui .dentro .prizes b { flex: none; background: var(--oro); color: var(--tinta); font: 400 var(--nes)/1 'NES', monospace; padding: .3em .35em .25em; }
+
+/* ---------- settings ---------- */
+#ui.nesui .ajustes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } #ui.nesui .ajustes .lado { display: grid; gap: calc(12 * var(--u)); align-content: start; min-width: 0; } #ui.nesui .ajustes .cj { --lb: 13.6em; }
+#ui.nesui .desliza { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: calc(4 * var(--u)); } #ui.nesui .desliza b { flex: 0 0 2.6em; text-align: right; font: 400 calc(var(--nes) * 1.1)/1 'NES', monospace; color: #fff; }
+#ui.nesui .desliza input[type=range] { flex: 1 1 0; min-width: 0; height: calc(17 * var(--u)); min-height: 26px; margin: 0; background: none; -webkit-appearance: none; appearance: none; touch-action: pan-x; cursor: pointer; }
+#ui.nesui .desliza input::-webkit-slider-runnable-track { height: calc(6 * var(--u)); background: linear-gradient(#c8ff8a 0 35%, #5ddb43 35% 75%, #2f9a3a 75%) 0 / var(--v, 50%) 100% no-repeat var(--hondo); box-shadow: 0 0 0 var(--b) #4c62b8; }
+#ui.nesui .desliza input::-moz-range-track { height: calc(6 * var(--u)); background: linear-gradient(#c8ff8a 0 35%, #5ddb43 35% 75%, #2f9a3a 75%) 0 / var(--v, 50%) 100% no-repeat var(--hondo); box-shadow: 0 0 0 var(--b) #4c62b8; }
+#ui.nesui .desliza input::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: calc(9 * var(--u)); height: calc(14 * var(--u)); margin-top: calc(-4 * var(--u)); border: 0; border-radius: 0; background: linear-gradient(#fff6b8 0 12%, #ffd447 12% 76%, #ffa42e 76%); box-shadow: 0 0 0 var(--b) var(--tinta); }
+#ui.nesui .desliza input::-moz-range-thumb { width: calc(9 * var(--u)); height: calc(14 * var(--u)); border: 0; border-radius: 0; background: linear-gradient(#fff6b8 0 12%, #ffd447 12% 76%, #ffa42e 76%); box-shadow: 0 0 0 var(--b) var(--tinta); }
+#ui.nesui .botonera { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(4 * var(--u)); } #ui.nesui .btn.chico { min-height: calc(20 * var(--u)); padding: 0 calc(3 * var(--u)); font: 700 var(--txt)/1 'Pixelify', sans-serif; border-width: var(--b); box-shadow: 0 0 0 var(--b) var(--tinta); background: #2c3c8c; display: flex; align-items: center; justify-content: center; white-space: nowrap; } #ui.nesui .btn.chico .pi { width: 1.4em; height: 1.4em; } #ui.nesui .btn.chico.danger { background: #6a2250; } #ui.nesui .btn.chico.seguro { background: #e8423a; animation: late .5s steps(1, end) infinite; }
+
+/* ---------- the practice ---------- */
+#ui.nesui .practica { grid-template: 'que que' max-content 'equipo cuantos' max-content / max-content minmax(0, 1fr); } #ui.nesui .que { grid-area: que; } #ui.nesui .practica .equipo { grid-area: equipo; } #ui.nesui .cuantos { grid-area: cuantos; align-self: start; }
+#ui.nesui .retos2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(8 * var(--u)); padding: 0 var(--b); } #ui.nesui .dentro .reto { position: relative; height: calc(80 * var(--px)); padding: 0; border: 0; border-radius: 0; background: var(--hondo); box-shadow: 0 0 0 var(--b) #7f95d6; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; text-align: center; cursor: pointer; } #ui.nesui .reto .vivo { position: relative; inset: auto; flex: 1 1 0; min-height: 0; }
+#ui.nesui .dentro .reto b, #ui.nesui .dentro .reto span { position: relative; z-index: 2; background: rgba(20, 14, 52, .88); color: #fff; font: 700 calc(var(--txt) * 1.12)/1 'Pixelify', sans-serif; padding: .25em 0 0; } #ui.nesui .dentro .reto span { font: 400 calc(var(--txt) * .9)/1 'Pixelify', sans-serif; color: var(--cielo); padding: .1em 0 .3em; }
+#ui.nesui .dentro .reto.sel { box-shadow: 0 0 0 var(--b) var(--oro), 0 0 0 calc(var(--b) * 2) var(--tinta), 0 0 0 calc(var(--b) * 3) var(--oro); } #ui.nesui .dentro .reto.sel b { background: linear-gradient(#ffd447, #ffc23a); color: var(--tinta); } #ui.nesui .dentro .reto.sel span { background: linear-gradient(#ffc23a, #ffa42e); color: var(--tinta); }
+
+/* ---------- the challenges of the day ---------- */
+#ui.nesui .dwrap { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); overflow: hidden auto; } #ui.nesui .retos { display: grid; gap: calc(8 * var(--u)); min-width: 0; }
+#ui.nesui .dentro .dr { display: flex; align-items: center; gap: calc(6 * var(--u)); padding: calc(4 * var(--u)) calc(7 * var(--u)) calc(4 * var(--u)) calc(42 * var(--px) + 7 * var(--u)); min-height: calc(38 * var(--px)); } #ui.nesui .dr .vivo { right: auto; width: calc(42 * var(--px)); box-shadow: var(--b) 0 0 var(--tinta); }
+#ui.nesui .dentro .dr .dt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(4 * var(--u)); } #ui.nesui .dentro .dr .dt b { font: 700 calc(var(--txt) * 1.12)/1.1 'Pixelify', sans-serif; color: #fff; } #ui.nesui .dentro .dr em { flex: none; text-align: right; font: 400 calc(var(--nes) * 1.4)/1.2 'NES', monospace; color: #fff; } #ui.nesui .dr em small { display: block; font-size: calc(var(--nes) * .95); color: var(--cielo); margin-top: .5em; }
+#ui.nesui .dentro .dr.done { background: rgba(64, 88, 20, .95); border-color: var(--oro); } #ui.nesui .dentro .dr.done em { color: var(--oro); } #ui.nesui .dr.done em small { color: #d8f0a0; } #ui.nesui .dentro .dr.done .xp i { background: linear-gradient(#fff6b8 0 35%, #ffd447 35% 75%, #ffa42e 75%); }
+#ui.nesui .premio { display: flex; flex-direction: column; justify-content: center; text-align: center; gap: calc(6 * var(--u)); } #ui.nesui .racha { display: flex; flex-direction: column; align-items: center; gap: calc(3 * var(--u)); } #ui.nesui .dentro .racha b { font: 400 calc(var(--nes) * 1.1)/1.3 'NES', monospace; color: var(--oro); text-align: center; }
+.llamas { display: flex; gap: calc(2 * var(--u)); } .llamas i { width: calc(11 * var(--px)); height: calc(13 * var(--px)); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 13' shape-rendering='crispEdges'%3E%3Cpath d='M5 0h2v2h1v2h1V3h1v3h1v4h-1v2H9v1H2v-1H1v-2H0V7h1V5h1V4h1V2h2z' fill='%2334428f'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+.llamas i.on { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 13' shape-rendering='crispEdges'%3E%3Cpath d='M5 0h2v2h1v2h1V3h1v3h1v4h-1v2H9v1H2v-1H1v-2H0V7h1V5h1V4h1V2h2z' fill='%23e8423a'/%3E%3Cpath d='M5 3h1v2h2v2h1v4H8v1H3v-1H2V8h1V6h1V5h1z' fill='%23ff9a2e'/%3E%3Cpath d='M5 7h1v2h1v2H6v1H5v-1H4V9h1z' fill='%23fff0a0'/%3E%3C/svg%3E"); animation: llama .4s steps(1, end) infinite; } .llamas i.on:nth-child(2n) { animation-delay: -.2s; } @keyframes llama { 0%, 50% { transform: none; } 51%, 100% { transform: scaleX(-1) translateY(calc(-1 * var(--u))); } }
+
+/* ---------- the guide of controls ---------- */
+#ui.nesui .guia, #ui.nesui .gpanel { display: grid; grid-template: 'tabs sw' auto 'nota nota' auto 'cuerpo cuerpo' auto / minmax(0, 1fr) minmax(0, 1fr); gap: calc(5 * var(--u)) calc(8 * var(--u)); align-content: start; }
+#ui.nesui .gtabs { grid-area: tabs; } #ui.nesui :is(#gk, #gt) { grid-area: sw; } #ui.nesui .gnote { grid-area: nota; margin: 0; text-align: center; font: 400 var(--txt)/1.2 'Pixelify', sans-serif; color: #dbe6ff; } #ui.nesui .gnote b { color: var(--oro); font-weight: 700; } #ui.nesui .gbody { grid-area: cuerpo; min-width: 0; } #ui.nesui .solo .gtabs { grid-column: 1 / -1; }
+.kcap { display: inline-flex; align-items: center; justify-content: center; min-width: calc(22 * var(--u)); height: calc(22 * var(--u)); padding: 0 calc(4 * var(--u)) calc(2 * var(--u)); background: linear-gradient(rgba(255, 255, 255, .55) 0 10%, rgba(255, 255, 255, 0) 10% 80%, rgba(26, 18, 48, .35) 80%) var(--kc, #e6dcf5); color: #1a1230; font: 400 calc(var(--nes) * 1.5)/1 'NES', monospace; box-shadow: 0 0 0 var(--b) #1a1230, 0 0 0 calc(var(--b) * 2) #fff; margin: calc(var(--b) * 2); }
+.kcap.sm { min-width: 0; height: auto; font-size: var(--nes); padding: .5em .6em .7em; margin: 0 calc(var(--b) * 2 + .3em) 0 calc(var(--b) * 2); }
+.boards { display: flex; justify-content: center; gap: calc(12 * var(--u)); } .boards > div { min-width: 0; } .boards.two > div:not(.board) { flex: 1 1 0; background: var(--hondo); padding: calc(4 * var(--u)); box-shadow: 0 0 0 var(--b) #4c62b8; } .boards h4 { margin: 0 0 calc(4 * var(--u)); text-align: center; font: 400 calc(var(--nes) * 1.1)/1 'NES', monospace; color: var(--oro); }
+.boards .board { display: flex; justify-content: center; align-items: center; gap: calc(16 * var(--u)); flex-wrap: wrap; } .boards.two .board { gap: calc(4 * var(--u)) calc(8 * var(--u)); }
+.bm, .kc { display: flex; flex-direction: column; align-items: center; gap: calc(1 * var(--u)); transition: opacity .2s; font: 700 calc(var(--txt) * .95)/1 'Pixelify', sans-serif; color: #fff; } .bm em { font: 400 calc(var(--txt) * .82)/1 'Pixelify', sans-serif; color: var(--cielo, #9fc8ff); } .bm small, .kc small { font-size: 1em; }
+.pad { display: grid; grid-template-columns: repeat(3, auto); justify-items: center; } .pad i { display: block; } .ba { display: flex; gap: calc(5 * var(--u)); flex-wrap: wrap; justify-content: center; } .boards.two .ba { gap: calc(1 * var(--u)) calc(2 * var(--u)); }
+.boards.two .kcap { min-width: calc(17 * var(--u)); height: calc(18 * var(--u)); font-size: calc(var(--nes) * 1.2); padding: 0 calc(2 * var(--u)) calc(2 * var(--u)); }
+.faded { opacity: .2; }
+.extras { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(6 * var(--u)) calc(10 * var(--u)); margin-top: calc(9 * var(--u)); font: 400 calc(var(--txt) * .95)/1 'Pixelify', sans-serif; color: #dbe6ff; } .extras span { display: flex; align-items: center; }
+.phone { width: min(100%, calc(290 * var(--u))); max-height: calc(100vh - 30 * var(--px, 2px) - 99 * var(--u, 2px)); height: auto; display: block; margin: 0 auto; } .phone .lb { font: 700 15px 'Pixelify', sans-serif; paint-order: stroke; stroke: #1a1230; stroke-width: 4px; stroke-linejoin: round; } .phone .tb { transition: opacity .2s; }
+.tips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(4 * var(--u)); text-align: left; }
+.tip { display: flex; gap: calc(4 * var(--u)); align-items: flex-start; background: #1a2560; box-shadow: 0 0 0 var(--b) #4c62b8; margin: var(--b); padding: calc(3 * var(--u)) calc(4 * var(--u)); } #ui.nesui .tip b { font: 700 calc(var(--txt) * 1.05)/1.1 'Pixelify', sans-serif; color: var(--oro); } #ui.nesui .tip p { margin: .2em 0 0; font: 400 calc(var(--txt) * .95)/1.22 'Pixelify', sans-serif; color: #dbe6ff; } #ui.nesui .tip p b { font-size: 1em; color: #fff; }
+.tdot { flex: none; width: calc(17 * var(--u)); height: calc(17 * var(--u)); padding: calc(2 * var(--u)); background: var(--kc); box-shadow: 0 0 0 var(--b) #1a1230; margin: var(--b); color: #1a1230; } .tdot svg { display: block; width: 100%; height: 100%; }
+
+/* ---------- the corner of the main menu: help, the whole screen and the three challenges of the day ---------- */
+#ui.nesui .corner { gap: calc(9 * var(--u)); } #ui.nesui .cbtns { display: flex; gap: calc(5 * var(--u)); }
+#ui.nesui .corner .chip-o { display: flex; align-items: center; gap: .5em; min-height: max(32px, calc(17 * var(--u))); padding: 0 calc(5 * var(--u)); background: var(--caja); color: #fff; border: var(--b) solid #fff; outline: var(--b) solid var(--tinta); font: 400 calc(var(--nes) * 1.1)/1 'NES', monospace; } #ui.nesui .corner .chip-o .pi { width: 1.7em; height: 1.7em; margin: 0; color: var(--oro); }
+#ui.nesui .dcard { position: relative; display: grid; justify-items: center; gap: calc(2.5 * var(--u)); margin: 0 0 0 auto; padding: calc(7 * var(--u)) calc(4 * var(--u)) calc(3 * var(--u)); background: var(--caja); border: var(--b) solid #fff; outline: var(--b) solid var(--tinta); border-radius: 0; cursor: pointer; touch-action: manipulation; color: var(--cielo); font: 400 var(--nes)/1 'NES', monospace; } #ui.nesui .dcard em { font: inherit; } #ui.nesui .dcard .tt { left: auto; right: calc(2 * var(--u)); }
+#ui.nesui .tres { display: flex; gap: calc(var(--b) * 3); padding: 0 var(--b); } #ui.nesui .tres span { position: relative; width: calc(23 * var(--px)); height: calc(20 * var(--px)); box-shadow: 0 0 0 var(--b) #4c62b8; } #ui.nesui .tres span.on { box-shadow: 0 0 0 var(--b) var(--oro); }
+#ui.nesui .tres span.on::after { content: ''; position: absolute; right: calc(-1 * var(--px)); bottom: calc(-1 * var(--px)); width: calc(11 * var(--px)); height: calc(10 * var(--px)); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 10' shape-rendering='crispEdges'%3E%3Cpath d='M8 0h3v4h-1v1H9v1H8v1H7v1H6v1H5v1H4V9H3V8H2V7H1V6H0V3h3v1h1v1h1V4h1V3h1V2h1z' fill='%231a1230'/%3E%3Cpath d='M8 1h2v2H9v1H8v1H7v1H6v1H5v1H4V7H3V6H2V5H1V4h1v1h1v1h2V5h1V4h1V3h1z' fill='%235ddb43'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+#ui.nesui .dcard:hover, #ui.nesui .dcard:focus-visible, #ui.nesui .corner .chip-o:hover, #ui.nesui .corner .chip-o:focus-visible { background: #2c3c8c; outline-color: var(--oro); transform: none; } #ui.nesui .dcard.all { border-color: var(--oro); }
+
+/* ---------- the card of the practice ---------- */
+#ui.nesui #training { position: fixed; z-index: 25; left: max(12px, env(safe-area-inset-left)); top: calc(max(8px, env(safe-area-inset-top)) + 32px); width: min(calc(122 * var(--px)), 31vw); min-width: 190px; padding: calc(7 * var(--u)) calc(5 * var(--u)) calc(4 * var(--u)); background: var(--caja); border: var(--b) solid #fff; outline: var(--b) solid var(--tinta); color: #fff; pointer-events: none; font: 400 var(--txt)/1.2 'Pixelify', sans-serif; }
+#ui.nesui #tq { display: block; font: 700 calc(var(--txt) * 1.1)/1.1 'Pixelify', sans-serif; color: var(--oro); margin-bottom: calc(2 * var(--u)); } #ui.nesui .tfila { display: flex; align-items: center; gap: calc(5 * var(--u)); font: 400 calc(var(--nes) * 1.2)/1 'NES', monospace; color: var(--oro); }
+#ui.nesui .tbar { flex: 1; height: max(7px, calc(4 * var(--u))); background: var(--hondo); box-shadow: 0 0 0 var(--b) #4c62b8; margin: var(--b); } #ui.nesui .tbar i { display: block; height: 100%; width: 0; background: linear-gradient(#c8ff8a 0 35%, #5ddb43 35% 75%, #2f9a3a 75%); transition: width .2s; }
+#ui.nesui #training .th { margin-top: calc(2.5 * var(--u)); font-size: calc(var(--txt) * .95); color: #dbe6ff; } #ui.nesui #training.done { border-color: var(--oro); } #ui.nesui #training.done .tbar i { background: linear-gradient(#fff6b8 0 35%, #ffd447 35% 75%, #ffa42e 75%); }
+
+/* ---------- the windows over a match: pause, the end of the practice, the tour, the guide ---------- */
+#ui.nesui .screen.dim { background: rgba(14, 9, 40, .66); }
+#ui.nesui .panel { position: relative; margin: auto; max-width: min(96vw, calc(300 * var(--u))); max-height: 96vh; overflow: hidden auto; scrollbar-width: none; background: var(--caja); color: #fff; border: var(--b) solid #fff; border-radius: 0; outline: var(--b) solid var(--tinta); box-shadow: 0 calc(3 * var(--u)) 0 var(--b) rgba(11, 7, 36, .55); padding: calc(8 * var(--u)); text-align: center; font: 400 var(--txt)/1.25 'Pixelify', sans-serif; }
+#ui.nesui .panel h2 { margin: 0; font-weight: 400; } #ui.nesui .panel .let { margin: 0 auto; max-width: 100%; } #ui.nesui .panel p { margin: calc(3 * var(--u)) 0; } #ui.nesui .panel .row { margin-top: calc(6 * var(--u)); gap: calc(8 * var(--u)); } #ui.nesui .panel .btn { min-height: calc(21 * var(--u)); font-size: calc(var(--nes) * 1.2); }
+#ui.nesui .gpanel .phone { max-height: calc(98vh - 32 * var(--px) - 114 * var(--u)); } #ui.nesui .panel.gpanel { width: min(96vw, calc(430 * var(--u))); max-width: none; overflow: hidden; grid-template: 'tit tit' auto 'tabs sw' auto 'nota nota' auto 'cuerpo cuerpo' minmax(0, 1fr) 'pie pie' auto / minmax(0, 1fr) minmax(0, 1fr); text-align: left; } #ui.nesui .gpanel .let { grid-area: tit; } #ui.nesui .gpanel .row { grid-area: pie; margin: 0; }
+/* (only its text goes by: the tabs and the button stay) */
+#ui.nesui .gpanel .gbody { min-height: 0; overflow: hidden auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; scrollbar-width: none; padding: calc(var(--b) * 2); margin: calc(var(--b) * -2); } .gbody::-webkit-scrollbar { display: none; }
+#ui.nesui .gpanel.dentro::after { grid-area: pie; align-self: center; justify-self: end; margin: 0 6% 0 0; }
+/* (in a low window the button goes up, beside the title, and the drawing keeps its size) */
+@media (max-height: 340px) {
+  #ui.nesui .panel.gpanel { grid-template: 'tit pie' auto 'tabs sw' auto 'cuerpo cuerpo' minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); padding: calc(5 * var(--u)) calc(8 * var(--u)); } #ui.nesui .gpanel .let { margin: 0; } #ui.nesui .gpanel .row { justify-content: flex-end; } #ui.nesui .gpanel .gnote { display: none; }
+  #ui.nesui .gpanel .phone { max-height: calc(96vh - 32 * var(--px) - 62 * var(--u)); } #ui.nesui .gpanel .extras { margin-top: calc(5 * var(--u)); gap: calc(3 * var(--u)) calc(8 * var(--u)); } #ui.nesui .gpanel.dentro::after { grid-area: cuerpo; align-self: end; margin: 0; }
+}
+
+/* a living picture inside a window, with the word over it */
+#ui.nesui .foto { position: relative; min-width: 0; box-shadow: 0 0 0 var(--b) var(--tinta), 0 0 0 calc(var(--b) * 2) #8aa0d8; margin: calc(var(--b) * 2); } #ui.nesui .foto .let { position: absolute; z-index: 2; top: calc(3 * var(--px)); left: 50%; transform: translateX(-50%); }
+#ui.nesui .panel.pausa { display: grid; grid-template-columns: calc(150 * var(--px)) minmax(calc(104 * var(--px)), auto); gap: calc(9 * var(--u)); max-width: 96vw; } #ui.nesui .pausa .foto { min-height: calc(104 * var(--px)); }
+#ui.nesui .pausa .col { min-width: 0; gap: calc(6 * var(--u)); justify-content: center; } #ui.nesui .pausa .btn { min-height: max(36px, calc(20 * var(--u))); margin: 0; padding: 0 calc(6 * var(--u)); } #ui.nesui .pausa .btn.primary { margin-bottom: calc(2 * var(--u)); }
+#ui.nesui .panel.logrado { max-width: 96vw; } #ui.nesui .logrado .foto { width: min(88vw, calc(226 * var(--px))); height: calc(92 * var(--px)); margin-inline: auto; } #ui.nesui .logrado .msg { font-size: calc(var(--txt) * 1.3) !important; color: var(--oro); margin-top: calc(6 * var(--u)); }
+#ui.nesui .panel.cpanel { width: min(96vw, calc(330 * var(--px))); max-width: none; display: grid; gap: calc(5 * var(--u)); } #ui.nesui .chead { display: flex; align-items: center; justify-content: space-between; gap: calc(8 * var(--u)); } #ui.nesui .panel .chead .let { margin: 0; flex: 0 1 auto; min-width: 0; object-fit: contain; object-position: left; } #ui.nesui .cstep { flex: none; font: 400 calc(var(--nes) * 1.1)/1 'NES', monospace; color: var(--cielo); }
+#ui.nesui .cdos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: calc(7 * var(--u)); align-items: center; } #ui.nesui .cdos .foto { height: calc(84 * var(--px)); } #ui.nesui .cpic { min-width: 0; } #ui.nesui .cpic .extras { display: none; } #ui.nesui .cpic .phone { width: 100%; max-height: calc(88 * var(--px)); } .cpic .faded .lb { display: none; } .cpic .phone .lb { font-size: 25px; stroke-width: 6px; } #ui.nesui .cpic .board { gap: calc(5 * var(--u)) calc(10 * var(--u)); } #ui.nesui .cpic .ba { gap: calc(2 * var(--u)); }
+#ui.nesui .cpanel .ctext { margin: 0; font-size: calc(var(--txt) * 1.15); min-height: 2.5em; display: flex; align-items: center; justify-content: center; } #ui.nesui .cpanel .row { margin: 0; }
+/* the three steps for a phone that has no button for the full screen (app/fullscreen.ts) */
+#ui.nesui .panel.pasos { width: min(96vw, max(560px, calc(330 * var(--px)))); max-width: none; } #ui.nesui .tpasos { list-style: none; counter-reset: paso; margin: calc(6 * var(--u)) 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(7 * var(--u)); }
+#ui.nesui .tpasos li { counter-increment: paso; position: relative; display: flex; flex-direction: column; align-items: center; gap: calc(1.5 * var(--u)); padding: calc(6 * var(--u)) calc(4 * var(--u)) calc(5 * var(--u)); background: var(--hondo); box-shadow: 0 0 0 var(--b) #4c62b8; line-height: 1.15; }
+#ui.nesui .tpasos li::before { content: counter(paso); position: absolute; left: 0; top: 0; min-width: 1.9em; padding: .4em 0 .3em; background: var(--oro); color: var(--tinta); font: 400 var(--nes)/1 'NES', monospace; text-align: center; }
+#ui.nesui .tpasos i { display: block; width: calc(34 * var(--u)); height: calc(34 * var(--u)); color: #fff; margin-bottom: calc(2 * var(--u)); } #ui.nesui .tpasos i > * { display: block; width: 100%; height: 100%; margin: 0; } #ui.nesui .tpasos b { color: var(--oro); font-weight: 700; } #ui.nesui .tpasos span { color: var(--cielo); font-size: .92em; }
+/* the credits go up over the walk of the family (ui/creditos.ts) */
+#ui.nesui .credits { padding: 0; background: #0e092e; overflow: hidden; } #ui.nesui .credits .btn { position: absolute; z-index: 3; top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); min-height: 40px; }
+.roll { position: absolute; z-index: 2; top: 0; left: 50%; transform: translateX(-50%); width: min(74vw, 780px); height: 55vh; overflow: hidden; mask-image: linear-gradient(transparent, #000 14%, #000 82%, transparent); -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 82%, transparent); }
+.rin { animation: roll 52s linear infinite; padding-top: 53vh; text-align: center; } .rin .let { margin: 0 auto calc(16 * var(--u, 2px)); } .cr { margin: 0 0 calc(13 * var(--u, 2px)); } .cr b { display: block; font: 400 calc(var(--nes) * 1.35)/1.4 'NES', monospace; color: #ffd447; text-shadow: 2px 2px 0 #1a1230; } .cr span { display: block; font: 400 calc(var(--txt) * 1.1)/1.25 'Pixelify', sans-serif; color: #fff; margin-top: .25em; text-shadow: 1px 1px 0 #1a1230; }
+@keyframes roll { to { transform: translateY(-100%); } }
+
+/* ---------- they come in ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  #ui.nesui .dentro.entra .mhead .let { animation: mete .26s cubic-bezier(.2, 1.3, .4, 1) backwards; } #ui.nesui .dentro.entra .btn.back { animation: mete .2s steps(5) backwards; }
+  #ui.nesui .dentro.entra .cj { animation: sube .22s cubic-bezier(.2, 1.4, .4, 1) .1s backwards; } #ui.nesui .dentro.entra .cj:nth-child(2) { animation-delay: .15s; } #ui.nesui .dentro.entra .cj:nth-child(3) { animation-delay: .2s; } #ui.nesui .dentro.entra .cj:nth-child(4) { animation-delay: .25s; }
+  #ui.nesui .dentro.entra .mfoot { animation: sube .2s steps(5) .26s backwards; }
+}
+@keyframes mete { from { transform: translateX(-60vw); } } @keyframes sube { from { transform: translateY(40vh); opacity: 0; } }
+
+/* ---------- a screen with more height than a phone ---------- */
+@media (max-width: 1100px) { #ui.nesui .wroom .wopts { flex-basis: calc(var(--txt) * 11.2); width: calc(var(--txt) * 11.2); } }
+@media (max-width: 720px) { #ui.nesui .dentro .wroom .board { flex-basis: calc(100 * var(--px)); } #ui.nesui .wroom .wopts { flex-basis: calc(var(--txt) * 10.8); width: calc(var(--txt) * 10.8); } }
+@media (max-height: 519px) { #ui.nesui .dentro .st em { display: none; } #ui.nesui .dentro .st b { padding: .25em 0 .3em; } }
+@media (min-height: 520px) {
+  #ui.nesui .rapido { grid-template: 'rival rival' max-content 'equipo reglas' max-content / max-content minmax(0, 1fr); } #ui.nesui .rv .ficha { display: flex; }
+}

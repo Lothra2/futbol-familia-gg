@@ -5,6 +5,7 @@ import { emit } from './events';
 import { addBar, superShot } from './specials';
 import { shotQuality } from './chance';
 import { ballAt } from './ai/predict';
+import { acompana, amaga, amagando, amenaza, apunta, avisa, choca, cuenta, derriba, embiste, enElAire, falla, ole, pica, suma } from './lances';
 import type { Act, KickKind, KickPlan, Match, Player } from './state';
 
 const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
@@ -16,7 +17,10 @@ export function segDist(px: number, py: number, ax: number, ay: number, bx: numb
 export const playerById = (m: Match, id: number | null): Player | undefined => (id === null ? undefined : m.players.find((q) => q.id === id));
 const mates = (m: Match, p: Player): Player[] => m.players.filter((q) => q.team === p.team && q.id !== p.id);
 const foes = (m: Match, p: Player): Player[] => m.players.filter((q) => q.team !== p.team);
-const LOCK = new Set(['stagger', 'tumble', 'dizzy', 'getup', 'hold', 'dive', 'special']);
+export const LOCK = new Set(['stagger', 'tumble', 'dizzy', 'getup', 'hold', 'dive', 'special', 'duelo']);
+/** Can this one be hit right now? Nobody who is down, or busy with something else, except a rival who is loading his power, and only by a person (el corte). */
+const tocable = (m: Match, p: Player, o: Player): boolean => !LOCK.has(o.state) || cargando(m, p, o);
+export const cargando = (m: Match, p: Player, o: Player): boolean => m.special?.shooter === o.id && p.control === 'human' && o.team !== p.team && o.role !== 'gk';
 /** Sangre caliente: is this team burning right now? */
 export const furyOn = (m: Match, team: number): boolean => (m.fury?.[team] ?? 0) > m.t;
 
@@ -27,7 +31,7 @@ export function setTouch(m: Match, p: Player): void {
   b.lastTouch = { team: p.team, player: p.id, t: m.t };
 }
 
-function begin(p: Player, a: Act, state: Player['state']): void { p.act = a; p.state = state; p.stateT = 0; }
+export function begin(p: Player, a: Act, state: Player['state']): void { p.act = a; p.state = state; p.stateT = 0; }
 export function endAct(p: Player): void { p.act = null; p.state = 'idle'; p.stateT = 0; }
 
 export function dropBall(m: Match, p: Player, vx = 0, vy = 0, vz = 0): void {
@@ -43,14 +47,30 @@ export const startTumble = (m: Match, p: Player, dur: number, kx = 0, ky = 0, vz
 };
 export const startDizzy = (p: Player, dur: number): void => begin(p, { kind: 'dizzy', t: 0, dur }, 'dizzy');
 export const startGetup = (p: Player, dur: number): void => begin(p, { kind: 'getup', t: 0, dur }, 'getup');
-/** A keeper stretches towards y. The save itself is rolled by ai/keeper.ts; the dive moves him and plays the pose. */
-export const startDive = (m: Match, p: Player, ty: number): void => { begin(p, { kind: 'dive', t: 0, dur: T.gk.diveT, dy: ty }, 'dive'); emit(m, 'dive', p.x, p.y, 0, p.id); };
+/** The jump (px/s up) that puts the hands of a keeper on a ball that will be `z` px high in `eta` s (0: he gets to it from the ground). */
+export const saltoA = (z: number, eta: number): number => { const alto = z - T.gk.salta; return alto <= 0 ? 0 : Math.min(T.gk.saltaV, alto / Math.max(0.08, eta) + 0.5 * T.jumpG * eta); };
+/** A keeper throws himself at a ball that will be at `ty` in `eta` s: he leaves the ground now and his hands get there when it does, along his line and with his
+ *  chest to the pitch. The save itself is rolled by ai/keeper.ts. `vz`: straight up, at a high one. `hasta`: how far off his line he goes to meet it. */
+export function startDive(m: Match, p: Player, ty: number, eta: number = 0.2, o: { vz?: number; hasta?: number } = {}): void {
+  const G = T.gk, inward = p.team === 0 ? 1 : -1, d = ty - p.y, lado = !o.vz && Math.abs(d) > G.diveAt ? Math.sign(d) : 0;
+  // (his hands go ahead of the rest of him, and nobody dives away from the ball)
+  const y = lado ? p.y + lado * Math.max(0, Math.abs(d) - G.brazo) : o.vz ? p.y : ty;
+  p.facing = inward; p.dirX = lado ? 0 : inward; p.dirY = lado;
+  begin(p, { kind: 'dive', t: 0, dur: Math.max(G.diveT, eta + 0.32), contact: Math.max(0.05, eta), dy: clamp(y, MID - G.palo, MID + G.palo), salto: !!o.vz, hasta: o.hasta }, 'dive');
+  if (o.vz) p.vz = o.vz;
+  emit(m, 'dive', p.x, p.y, 0, p.id);
+}
 
-/** A keeper has the ball in his hands (or Thor in his mouth): it is his until he lets it go. */
-export function holdBall(m: Match, p: Player): void {
-  const b = m.ball;
+/** A keeper has the ball in his hands (or Thor in his paws): it is his until he lets it go. What he was doing does not stop dead: a stretch slides on over the
+ *  grass, and a hard ball (`fuerza`, px/s) pushes him back a little, never into his net. */
+export function holdBall(m: Match, p: Player, fuerza: number = Math.hypot(m.ball.vx, m.ball.vy), como?: Player['agarra']): void {
+  const b = m.ball, a = p.act?.kind === 'dive' ? p.act : null, inward = p.team === 0 ? 1 : -1, sitio = Math.max(0, Math.abs(p.x - ownGoalX(p.team)) - 7);
+  p.agarra = como ?? (a ? (a.salto ? 'alto' : p.dirY ? 'lado' : 'pecho') : b.z > 22 ? 'alto' : fuerza > T.gk.looseV ? 'pecho' : 'piso');
+  p.vx = p.agarra === 'pies' ? inward * 80 : p.agarra === 'lado' ? 0 : -inward * Math.min(T.gk.empuja, fuerza * 0.2, Math.sqrt(2 * T.brake * sitio));
+  p.vy = p.agarra === 'lado' ? clamp(p.vy * 0.6, -110, 110) : 0;
   b.state = 'held'; b.owner = p.id; b.vx = b.vy = b.vz = 0; b.spin = 0; b.inNet = false;
-  p.act = null; p.state = 'hold'; p.immuneT = 99; p.holdT = 0; p.ai.armedAt = 0; p.vx = p.vy = 0;
+  p.act = null; p.state = 'hold'; p.stateT = 0; p.immuneT = 99; p.holdT = 0; p.ai.armedAt = 0;
+  p.facing = inward; p.dirX = inward; p.dirY = 0;
   setTouch(m, p);
 }
 
@@ -80,7 +100,7 @@ function launch(m: Match, p: Player, plan: KickPlan): void {
   let boost = 1;
   if (plan.kind === 'pass' && m.lastPass && m.lastPass.to === p.id && m.lastPass.team === p.team && m.t - m.lastPass.t <= T.wallWindow && plan.target === m.lastPass.from) {
     const f = playerById(m, m.lastPass.from);
-    if (f) { const sp = Math.hypot(f.vx, f.vy) || 1; tx += (f.vx / sp) * T.wallLead; ty += (f.vy / sp) * T.wallLead; boost = T.wallBoost; emit(m, 'wall', b.x, b.y, 0, p.id); addBar(m, p.team, T.bar.wall); }
+    if (f) { const sp = Math.hypot(f.vx, f.vy) || 1; tx += (f.vx / sp) * T.wallLead; ty += (f.vy / sp) * T.wallLead; boost = T.wallBoost; emit(m, 'wall', b.x, b.y, 0, p.id); addBar(m, p.team, T.bar.wall); suma(m, p, p.control === 'human' || f.control === 'human'); }
   }
   let dx = tx - b.x, dy = ty - b.y;
   const d = Math.hypot(dx, dy) || 1;
@@ -208,6 +228,11 @@ function startKick(m: Match, p: Player, plan: KickPlan, prep: number, floor = 0)
   p.shoot.down = false; p.pass.down = false;
 }
 
+/** The leg went back while the button was down (`held` s): the kick of a person comes a blink after she lets it go. */
+function adelanta(p: Player, held: number): void {
+  const a = p.act; if (p.control === 'human' && a?.kind === 'kick' && a.contact) a.t = Math.max(0, Math.min(held, a.contact - T.mando.anticipo));
+}
+
 const PREP: Record<KickKind, number> = { pass: T.passPrep, chip: T.passPrep, shot: T.shotPrep, volley: T.volleyPrep, header: T.headerPrep, chilena: T.chilenaPrep, restart: T.passPrep, spin: T.spin.prep };
 
 /** What an airborne free ball asks of a player standing under it. */
@@ -269,13 +294,25 @@ function planAerial(m: Match, p: Player, zone: 'volley' | 'header', viaPass: boo
 // ------------------------------------------------------------------------------------------------ slide, steal, bump
 export function startSlide(m: Match, p: Player): boolean {
   if (p.cd.slide > 0 || p.z > 0) return false;
+  // the AI goes down at somebody a person moves: he crouches first, and it is seen coming
+  const c = p.control === 'ai' ? playerById(m, m.ball.owner) : undefined;
+  if (avisa(p, c)) { if (c!.z > 0) return false; amaga(m, p, c!, 'slide'); return true; }
   const st = Math.hypot(p.input.mx, p.input.my);
   const d = st > 0.3 ? { x: p.input.mx / st, y: p.input.my / st } : { x: p.facing, y: 0 };
   if (Math.abs(d.x) > 0.1) p.facing = d.x > 0 ? 1 : -1;
   p.cd.slide = T.slide.cd;
   begin(p, { kind: 'slide', t: 0, dur: T.slide.dur, dx: d.x, dy: d.y }, 'slide');
   emit(m, 'slide', p.x, p.y, 0, p.id);
+  if (p.control === 'human') ojo(m, p, d.x, d.y);
   return true;
+}
+/** A person slides at a rival of the AI who has the ball: now and then he sees it and jumps over it. */
+function ojo(m: Match, p: Player, dx: number, dy: number): void {
+  const o = playerById(m, m.ball.owner);
+  if (!o || o.team === p.team || o.control !== 'ai' || o.role === 'gk' || LOCK.has(o.state) || o.z > 0) return;
+  const ahead = (o.x - p.x) * dx + (o.y - p.y) * dy, side = Math.abs(-(o.x - p.x) * dy + (o.y - p.y) * dx);
+  if (ahead < 0 || ahead > 70 || side > 18 || !m.rng.chance(T.ole.ai[m.difficulty])) return;
+  o.ai.salta = m.t + Math.max(0, (ahead - T.slide.reach) / (T.slide.v0 * 0.9) - 0.1);
 }
 
 /** Contact test of a slide: the ball first, then the legs of a rival. */
@@ -287,7 +324,10 @@ function slideContacts(m: Match, p: Player, a: Act): void {
   };
   if (!a.done && b.z < T.slide.ballZ && b.state !== 'dead' && b.state !== 'held' && within(b.x, b.y, T.slide.reach, T.slide.half + 2)) {
     const carrier = playerById(m, b.owner);
-    if (!carrier || carrier.team !== p.team) {
+    // whoever carries it jumped in time: the ball goes over the slide with him
+    if (carrier && carrier.team !== p.team && enElAire(carrier)) { if (!a.ole) { a.ole = true; ole(m, carrier, p, false); } }
+    else if (carrier && carrier.team !== p.team && choca(m, carrier, p)) return;
+    else if (!carrier || carrier.team !== p.team) {
       if (carrier) { carrier.holdT = 0; startStagger(m, carrier, T.slide.ballStagger); p.stats2.steals++; addBar(m, p.team, T.bar.steal); emit(m, 'steal', b.x, b.y, 0, p.id); }
       b.state = 'free'; b.owner = null; b.vx = dx * T.slide.kickV; b.vy = m.rng.range(-T.slide.kickVy, T.slide.kickVy); b.vz = 0; b.inNet = false;
       setTouch(m, p); emit(m, 'slideball', b.x, b.y, 0, p.id);
@@ -296,10 +336,13 @@ function slideContacts(m: Match, p: Player, a: Act): void {
   }
   if (!a.done) {
     for (const o of foes(m, p)) {
-      if (LOCK.has(o.state) || o.z > 8 || o.immuneT > 0 && m.ball.owner === o.id) continue;
+      if (!tocable(m, p, o) || o.immuneT > 0 && m.ball.owner === o.id && o.z <= 0) continue;
       if (within(o.x, o.y, T.slide.reach + 4, T.slide.half + 3)) {
+        if (o.z > 8 || enElAire(o)) { if (!a.ole && (a.target === o.id || m.ball.owner === o.id) && enElAire(o)) { a.ole = true; ole(m, o, p, false); } continue; }
+        const poder = cargando(m, p, o);
         knockDown(m, o, p, (a.dx ?? 0) * T.fly.slide, (a.dy ?? 0) * T.fly.slide, T.fly.slideVz);
         emit(m, 'slidehit', o.x, o.y, 0, o.id);
+        if (poder) { corta(m, p, o); endAct(p); return; }
         // no fouls in Nekketsu: whoever is knocked down is down, and play goes on
         startDizzy(p, T.slide.dizzy);
         return;
@@ -313,10 +356,15 @@ export function knockDown(m: Match, o: Player, from: Player | null, kx: number, 
   const h = (o.hits ??= { n: 0, t: -99 });
   h.n = m.t - h.t < T.hit.combo ? h.n + 1 : 1; h.t = m.t;
   const ko = h.n >= T.hit.koAfter, dur = (ko ? T.hit.ko : T.hit.down) * extra * (furyOn(m, o.team) ? T.fury.down : 1);
+  const seguidas = h.n;
   if (ko) h.n = 0;
+  // the body goes for the mate it has behind, and takes him along (la chuza)
+  [kx, ky] = apunta(m, o, kx, ky);
   startTumble(m, o, dur, kx, ky, vz);
   o.immuneT = dur + 0.4;   // nobody hits a player who is down
+  if (from && Math.hypot(kx, ky) >= T.chuza.from) o.act!.tira = { by: from.id, team: from.team, n: 1 };
   emit(m, ko ? 'ko' : 'down', o.x, o.y, 0, o.id, from ? from.id : -1);
+  if (from && from.team !== o.team && from.control === 'human') { suma(m, from); if (seguidas >= T.toro.hits) pica(m, o, from, 'again'); }
 }
 
 /** The rival a hit would reach: in front of the player, close, standing; the one with the ball first. */
@@ -325,7 +373,7 @@ export function hitTarget(m: Match, p: Player, slack = false): Player | null {
   const R = T.hit.reach + (slack ? T.hit.slack.x : 0), DY = T.hit.dy + (slack ? T.hit.slack.y : 0);
   let best: Player | null = null, bs = Infinity;
   for (const o of foes(m, p)) {
-    if (LOCK.has(o.state) || o.immuneT > 0 || o.z > 12 || (o.role === 'gk' && m.ball.owner === o.id && m.ball.state === 'held')) continue;
+    if (!tocable(m, p, o) || o.immuneT > 0 || o.z > 12 || (o.role === 'gk' && m.ball.owner === o.id && m.ball.state === 'held')) continue;
     const fx = (o.x - p.x) * p.facing;
     if (fx < -4 || fx > R || Math.abs(o.y - p.y) > DY) continue;
     const sc = Math.hypot(o.x - p.x, o.y - p.y) - (m.ball.owner === o.id ? 100 : 0);
@@ -339,10 +387,19 @@ export function hitTarget(m: Match, p: Player, slack = false): Player | null {
 export function tryHit(m: Match, p: Player, slack = false): boolean {
   const o = hitTarget(m, p, slack);
   if (!o) return false;
-  const b = m.ball, had = b.owner === o.id;
+  // the blow of the AI at somebody a person moves is seen coming (lances.ts): it lands when the arm comes back
+  // (and he waits for whoever is in the air to come down)
+  if (avisa(p, o)) { if (o.z > 0) return false; amaga(m, p, o, 'hit'); return true; }
   p.cd.steal = T.hit.cd;
   p.blow = p.blow === 'punch' ? 'kick' : 'punch';
   begin(p, { kind: 'hit', t: 0, dur: T.hit.self, blow: p.blow }, 'bump');
+  golpea(m, p, o);
+  return true;
+}
+/** The blow gets there: most of the times it lands. */
+function golpea(m: Match, p: Player, o: Player): void {
+  const had = m.ball.owner === o.id;
+  if (had && choca(m, o, p)) return;
   const easyCarrier = had && o.control === 'human' && o.controls === 'easy';
   const contained = (p.containT ?? 0) >= T.contain.after ? T.contain.stealBonus : 1;
   if (m.rng.chance(Math.min(0.97, (easyCarrier ? T.hit.easyP : T.hit.p) * contained * (furyOn(m, p.team) ? T.fury.hit : 1)))) {
@@ -351,14 +408,35 @@ export function tryHit(m: Match, p: Player, slack = false): boolean {
     p.act = null; startStagger(m, p, T.steal.fail);
     emit(m, 'whiff', p.x, p.y, 0, p.id);
   }
-  return true;
+}
+/** El amago is over (updateAct): the blow, the arm strike or the slide comes now, at wherever the other one is. */
+function suelta(m: Match, p: Player, a: Act): void {
+  const o = playerById(m, a.target!);
+  a.va = true;
+  // (she is down, she is in a goal, the whistle went: he just stands up)
+  if (!o || m.phase !== 'play' || LOCK.has(o.state) || o.immuneT > 0 || (a.kind === 'hit' && !a.lunge && Math.hypot(o.x - p.x, o.y - p.y) > 90)) { endAct(p); return; }
+  const dx = o.x - p.x, dy = o.y - p.y, d = Math.hypot(dx, dy) || 1;
+  if (Math.abs(dx) > 2) p.facing = dx > 0 ? 1 : -1;
+  if (a.kind === 'slide' || a.lunge) {
+    // at where she will be when he gets there, if she goes on like this
+    const v = a.lunge ? T.elbow.v : T.slide.v0, lead = Math.min(0.2, d / v) * 0.6, ax = dx + o.vx * lead, ay = dy + o.vy * lead, n = Math.hypot(ax, ay) || 1;
+    a.dx = ax / n; a.dy = ay / n; a.t = 0; a.dur = a.lunge ? T.elbow.dur : T.slide.dur;
+    p.state = a.lunge ? 'bump' : 'slide'; p.stateT = 0;
+    emit(m, a.lunge ? 'elbow' : 'slide', p.x, p.y, 0, p.id);
+    return;
+  }
+  a.t = 0; a.dur = T.hit.self;
+  const S = T.amago.slack, cerca = Math.abs(dx) <= T.hit.reach + S.x && Math.abs(dy) <= T.hit.dy + S.y;
+  if (!cerca) falla(m, p, o);
+  else if (enElAire(o)) ole(m, o, p);
+  else golpea(m, p, o);
 }
 /** The rival an arm strike on the run would go for: ahead of the player, past the reach of a punch and not too far, standing. */
 export function elbowTarget(m: Match, p: Player): Player | null {
   if (p.cd.steal > 0 || m.phase !== 'play' || LOCK.has(p.state) || p.act || p.z > 0) return null;
   let best: Player | null = null, bs = Infinity;
   for (const o of foes(m, p)) {
-    if (LOCK.has(o.state) || o.immuneT > 0 || o.z > 12 || (o.role === 'gk' && m.ball.owner === o.id && m.ball.state === 'held')) continue;
+    if (!tocable(m, p, o) || o.immuneT > 0 || o.z > 12 || (o.role === 'gk' && m.ball.owner === o.id && m.ball.state === 'held')) continue;
     const fx = (o.x - p.x) * p.facing;
     if (fx < 0 || fx > T.elbow.reach || Math.abs(o.y - p.y) > T.elbow.dy) continue;
     const sc = Math.hypot(o.x - p.x, o.y - p.y) - (m.ball.owner === o.id ? 100 : 0);
@@ -371,6 +449,7 @@ export function elbowTarget(m: Match, p: Player): Player | null {
 export function startElbow(m: Match, p: Player): boolean {
   const o = elbowTarget(m, p);
   if (!o) return false;
+  if (avisa(p, o)) { if (o.z > 0) return false; amaga(m, p, o, 'elbow'); return true; }
   const d = Math.hypot(o.x - p.x, o.y - p.y) || 1;
   p.cd.steal = T.elbow.cd; p.blow = 'elbow';
   begin(p, { kind: 'hit', t: 0, dur: T.elbow.dur, blow: 'elbow', lunge: true, dx: (o.x - p.x) / d, dy: (o.y - p.y) / d }, 'bump');
@@ -382,14 +461,27 @@ export function startElbow(m: Match, p: Player): boolean {
 function landBlow(m: Match, p: Player, o: Player, contained = false): void {
   const b = m.ball, had = b.owner === o.id;
   const d = Math.sign(o.x - p.x) || p.facing;
+  // he had his arm back for her and she got there first
+  if (p.control === 'human' && amagando(o)) { cuenta(m, 'contra', p.team); emit(m, 'contra', o.x, o.y, 0, p.id, o.id); }
+  const poder = cargando(m, p, o);
   knockDown(m, o, p, d * T.fly.steal, (o.y - p.y) * 3, T.fly.stealVz);
   emit(m, 'hit', o.x, o.y, 0, p.id, p.blow === 'kick' ? 1 : p.blow === 'elbow' ? 2 : 0);
-  if (had && m.rng.chance(T.hit.keep)) { b.owner = p.id; b.state = 'owned'; p.immuneT = T.immune; p.stats2.steals++; setTouch(m, p); addBar(m, p.team, T.bar.steal + (contained ? T.bar.containSteal : 0)); emit(m, 'steal', b.x, b.y, 0, p.id); }
+  if (poder) corta(m, p, o);
+  else if (had && m.rng.chance(T.hit.keep)) { b.owner = p.id; b.state = 'owned'; p.immuneT = T.immune; p.stats2.steals++; setTouch(m, p); addBar(m, p.team, T.bar.steal + (contained ? T.bar.containSteal : 0)); emit(m, 'steal', b.x, b.y, 0, p.id); }
   else if (had) {
     // the ball pops loose from the one who went down: a scramble, and now and then it goes out (Nekketsu)
     b.state = 'free'; b.owner = null; b.vx = d * m.rng.range(60, 160); b.vy = m.rng.range(-170, 170); b.vz = m.rng.range(40, 120); b.inNet = false; setTouch(m, p);
     p.stats2.steals++; addBar(m, p.team, T.bar.steal);
   }
+}
+
+/** ¡Cortado!: he was loading his power and she got there first. It is lost, and the ball is hers. */
+function corta(m: Match, p: Player, o: Player): void {
+  const b = m.ball;
+  m.special = null;
+  Object.assign(b, { state: 'owned', owner: p.id, vx: 0, vy: 0, vz: 0, spin: 0, inNet: false }); p.holdT = 0; p.immuneT = 0.8;
+  setTouch(m, p); p.stats2.steals++; addBar(m, p.team, T.corte.bar); cuenta(m, 'corte', p.team);
+  emit(m, 'corte', o.x, o.y, 0, p.id, o.id);
 }
 
 /** La patada voladora: Tiro in the air without a ball to strike. Whoever it meets before the player lands goes down (updateAct looks every step). */
@@ -403,7 +495,7 @@ export function startFlyKick(m: Match, p: Player): boolean {
 /** The rival the flying kick meets right now. */
 function flyKickTarget(m: Match, p: Player): Player | null {
   for (const o of foes(m, p)) {
-    if (LOCK.has(o.state) || o.immuneT > 0 || Math.abs(o.z - p.z) > T.flyKick.z || (o.role === 'gk' && m.ball.owner === o.id && m.ball.state === 'held')) continue;
+    if (!tocable(m, p, o) || o.immuneT > 0 || Math.abs(o.z - p.z) > T.flyKick.z || (o.role === 'gk' && m.ball.owner === o.id && m.ball.state === 'held')) continue;
     const fx = (o.x - p.x) * p.facing;
     if (fx >= -4 && fx <= T.flyKick.reach && Math.abs(o.y - p.y) <= T.flyKick.dy) return o;
   }
@@ -425,7 +517,7 @@ export function startTaunt(m: Match, p: Player): boolean {
   p.cd.steal = T.taunt.cd;
   if (Math.abs(o.x - p.x) > 2) { p.facing = o.x > p.x ? 1 : -1; p.dirX = p.facing; p.dirY = 0; }
   begin(p, { kind: 'taunt', t: 0, dur: T.taunt.dur }, 'bump');
-  if (o.act && !o.act.taunted) { o.act.taunted = true; addBar(m, p.team, T.taunt.bar); }
+  if (o.act && !o.act.taunted) { o.act.taunted = true; addBar(m, p.team, T.taunt.bar); pica(m, o, p, 'taunt'); }
   emit(m, 'taunt', p.x, p.y, 0, p.id, o.id);
   return true;
 }
@@ -437,7 +529,7 @@ export const tryFrontSteal = tryHit;
 export function checkBump(m: Match, p: Player): void {
   if (p.state !== 'sprint' || p.cd.bump > 0 || m.phase !== 'play') return;
   const c = playerById(m, m.ball.owner);
-  if (!c || c.team === p.team || c.immuneT > 0 || LOCK.has(c.state) || c.z > 10) return;
+  if (!c || c.team === p.team || c.immuneT > 0 || LOCK.has(c.state) || c.z > T.ole.z) return;
   const dx = c.x - p.x, dy = c.y - p.y;
   if (Math.abs(dx) > T.bump.dx || Math.abs(dy) > T.bump.dy || dx * p.vx + dy * p.vy <= 0) return;
   p.cd.bump = T.bump.cd;
@@ -459,8 +551,38 @@ function track(b: { down: boolean; t: number }, held: boolean, pressed: boolean,
   return { press, release, t: b.t };
 }
 
+/** In the air: with the ball Tiro is the spinning kick and Pase a pass from up there; a ball within reach is struck with the head or the foot; and with
+ *  no ball to strike Tiro is the flying kick. */
+function enAire(m: Match, p: Player, own: boolean, tiro: boolean, pase: boolean): void {
+  if (own) {
+    if (tiro) {
+      // near the goal it is his power shot (Nekketsu: jump with the ball and kick it up there), best right at the top of the jump;
+      // from far it is the spinning kick, a hard shot
+      if (inPowerRange(m, p)) {
+        const top = Math.abs(p.vz) <= T.airPower.apexV;
+        if (top) emit(m, 'airtop', p.x, p.y, p.z, p.id);
+        superShot(m, p, top ? T.airPower.apex : 0, 'spin');
+        if (p.team === 0) m.data.spins = ((m.data.spins as number) ?? 0) + 1;
+      } else startKick(m, p, planSpin(m, p), T.spin.prep);
+      p.vz = Math.max(p.vz, T.spin.hang);
+    }
+    else if (pase) startKick(m, p, { ...planPass(m, p, false), jumped: true }, T.jump.prep);
+    return;
+  }
+  const az = airZone(m, p);
+  if (az && (tiro || pase)) { const a = planAerial(m, p, az, pase && !tiro); startKick(m, p, { ...a.plan, jumped: true }, T.jump.prep, a.floor); return; }
+  if (!az && tiro) startFlyKick(m, p);
+}
+
 /** Turns one player's input into an action. Called only when the player is free to act (no act in progress, not locked). */
 export function handleInput(m: Match, p: Player, dt: number): void {
+  // what a person pressed while he was busy, now that he is free
+  const c = p.cola;
+  if (c && m.t > c.until) p.cola = null;
+  else if (c && (c.b !== 'jump' || (p.z <= 0 && p.cd.jump <= 0))) {
+    p.cola = null;
+    if (!(p.input.shootPressed || p.input.passPressed || p.input.jumpPressed)) p.input = { ...p.input, shootPressed: c.b === 'shoot', passPressed: c.b === 'pass', jumpPressed: c.b === 'jump' };
+  }
   const inp = p.input, b = m.ball;
   const sh = track(p.shoot, inp.shoot, inp.shootPressed, dt), pa = track(p.pass, inp.pass, inp.passPressed, dt);
   if (m.phase !== 'play') return;
@@ -470,6 +592,9 @@ export function handleInput(m: Match, p: Player, dt: number): void {
 
   if (easy) {
     if (!(sh.press || pa.press)) return;
+    // one button for everything: with a blow on its way it is the jump, and up there it is the kick
+    if (p.z > 0) { if (!own || inPowerRange(m, p)) enAire(m, p, own, true, false); return; }
+    if (amenaza(m, p) && startJump(m, p)) return;
     if (own) {
       const toGoal = Math.abs(goalX(p.team) - p.x);
       if (toGoal < 240 && Math.abs(p.y - MID) < 60 * SY) { startKick(m, p, planShot(m, p, 0, true), T.shotPrep); return; }
@@ -489,29 +614,7 @@ export function handleInput(m: Match, p: Player, dt: number): void {
 
   // the jump (Nekketsu): its own button, or Tiro and Pase together like A + B on the NES
   if (p.z <= 0 && (inp.jumpPressed || (sh.press && pa.press) || (own && ((sh.press && p.pass.down) || (pa.press && p.shoot.down)))) && startJump(m, p)) return;
-  if (p.z > 0) {
-    // in the air: with the ball Tiro is the spinning kick and Pase a pass from up there; a ball within reach is struck with the head or the
-    // foot; and with no ball to strike Tiro is the flying kick
-    if (own) {
-      if (sh.press) {
-        // near the goal it is his power shot (Nekketsu: jump with the ball and kick it up there), best right at the top of the jump;
-        // from far it is the spinning kick, a hard shot
-        if (inPowerRange(m, p)) {
-          const top = Math.abs(p.vz) <= T.airPower.apexV;
-          if (top) emit(m, 'airtop', p.x, p.y, p.z, p.id);
-          superShot(m, p, top ? T.airPower.apex : 0, 'spin');
-          if (p.team === 0) m.data.spins = ((m.data.spins as number) ?? 0) + 1;
-        } else startKick(m, p, planSpin(m, p), T.spin.prep);
-        p.vz = Math.max(p.vz, T.spin.hang);
-      }
-      else if (pa.press) startKick(m, p, { ...planPass(m, p, false), jumped: true }, T.jump.prep);
-      return;
-    }
-    const az = airZone(m, p);
-    if (az && (sh.press || pa.press)) { const a = planAerial(m, p, az, pa.press && !sh.press); startKick(m, p, { ...a.plan, jumped: true }, T.jump.prep, a.floor); return; }
-    if (!az && sh.press) startFlyKick(m, p);
-    return;
-  }
+  if (p.z > 0) { enAire(m, p, own, sh.press, pa.press); return; }
 
   // first time: a button pressed up to `buffer` s before the ball reaches the player is kept and taken the moment it does, as a shot or a pass
   const reach = b.state === 'free' && b.z < T.ctrl.z && ballNear(m, p, T.firstTimeReach, T.firstTimeReach * 0.7) && p.noControlT <= 0;
@@ -521,12 +624,12 @@ export function handleInput(m: Match, p: Player, dt: number): void {
     else if (reach) {
       const kind = p.buf.kind; p.buf = null;
       const pl = kind === 'shoot' ? planShot(m, p, 0) : planPass(m, p, false);
-      startKick(m, p, { ...pl, first: true }, kind === 'shoot' ? PREP.shot : PREP.pass); return;
+      startKick(m, p, { ...pl, first: true }, kind === 'shoot' ? PREP.shot : PREP.pass); adelanta(p, 1); return;
     }
   }
   if (own) {
-    if (sh.release || (p.shoot.down && p.shoot.t >= T.autoFire)) { p.shoot.down = false; startKick(m, p, planShot(m, p, sh.release ? sh.t : p.shoot.t), PREP.shot); return; }
-    if (pa.release) { const lob = pa.t >= T.lobHold; startKick(m, p, planPass(m, p, lob), PREP.pass); }
+    if (sh.release || (p.shoot.down && p.shoot.t >= T.autoFire)) { const held = sh.release ? sh.t : p.shoot.t; p.shoot.down = false; startKick(m, p, planShot(m, p, held), PREP.shot); adelanta(p, held); return; }
+    if (pa.release) { const lob = pa.t >= T.lobHold; startKick(m, p, planPass(m, p, lob), PREP.pass); adelanta(p, pa.t); }
     return;
   }
   if (zone) {
@@ -536,10 +639,12 @@ export function handleInput(m: Match, p: Player, dt: number): void {
   }
   const loose = reach;
   if (p.control === 'human' && (sh.press || pa.press) && b.state === 'free' && !reach) {
-    // will the ball be at my feet in the next quarter second? Then the press waits for it instead of being a slide
-    for (let t = 0.05; t <= T.bufferArrive + 1e-6; t += 0.05) {
+    // will the ball be at my feet in the next quarter second (or a pass of a mate that is on its way to me, a little later)? Then the press
+    // waits for it instead of being a slide
+    const lp = m.lastPass, mine = !!lp && lp.to === p.id && lp.team === p.team && b.lastTouch.player === lp.from && m.t - lp.t < 3;
+    for (let t = 0.05; t <= (mine ? T.mando.pase : T.bufferArrive) + 1e-6; t += 0.05) {
       const pt = ballAt(m, t);
-      if (pt.z < T.ctrl.z && Math.abs(pt.x - p.x) < T.firstTimeReach && Math.abs(pt.y - p.y) < T.firstTimeReach * 0.7) { p.buf = { kind: sh.press ? 'shoot' : 'pass', until: m.t + T.buffer }; return; }
+      if (pt.z < T.ctrl.z && Math.abs(pt.x - p.x) < T.firstTimeReach && Math.abs(pt.y - p.y) < T.firstTimeReach * 0.7) { p.buf = { kind: sh.press ? 'shoot' : 'pass', until: m.t + Math.max(T.buffer, t + 0.12) }; return; }
     }
   }
   if (loose && sh.release) { startKick(m, p, planShot(m, p, 0), PREP.shot); return; }
@@ -574,21 +679,30 @@ export function updateAct(m: Match, p: Player, dt: number): { moveScale: number;
       if (a.t >= a.dur) { const floor = a.dx ?? 0; endAct(p); if (floor > 0) startGetup(p, floor); }
       break;
     }
+    case 'toro': override = embiste(m, p, a, dt); break;
+    // he has stopped a power with his chest: it pushes him back, and it fades
+    // his power is going with the one of his mate (el poder doble): he stays where he is, loading
+    case 'junta': override = { vx: 0, vy: 0 }; if (a.t >= a.dur) endAct(p); break;
+    case 'frena': override = { vx: (a.dx ?? 0) * Math.max(0, 1 - a.t / a.dur), vy: 0 }; if (a.t >= a.dur) endAct(p); break;
     case 'slide': {
+      if (a.wind && !a.va) { override = avanza(m, p, a, dt, true); break; }
       const u = Math.min(1, a.t / a.dur), sp = T.slide.v0 + (T.slide.v1 - T.slide.v0) * u;
       override = { vx: a.dx! * sp, vy: a.dy! * sp * T.yFactor };
       slideContacts(m, p, a);
-      if (p.act === a && a.t >= a.dur) { endAct(p); startGetup(p, a.done ? 0.2 : T.slide.miss); }
+      if (p.act === a && a.t >= a.dur) { endAct(p); startGetup(p, a.ole ? T.ole.slide : a.done ? 0.2 : T.slide.miss); }
       break;
     }
     case 'dive': {
-      const vy = a.t < 0.35 ? Math.max(-T.gk.diveV, Math.min(T.gk.diveV, ((a.dy ?? p.y) - p.y) / 0.2)) : 0;
-      override = { vx: 0, vy };
-      if (a.t >= a.dur) { endAct(p); startGetup(p, T.gk.land); }
+      // he gets there when the ball does, and then slides on over the grass until he stops
+      const V = T.gk.diveV, queda = Math.max(0.05, (a.contact ?? 0.2) - a.t), va = a.t <= (a.contact ?? 0.2), roce = Math.exp(-7 * dt);
+      const lleva = (hasta: number, v: number, max: number): number => (va ? clamp(hasta / queda, -max, max) : v * roce);
+      override = { vx: a.hasta === undefined ? 0 : lleva(a.hasta - p.x, p.vx, T.gk.saleV), vy: lleva((a.dy ?? p.y) - p.y, p.vy, V) };
+      if (a.t >= a.dur) { endAct(p); startGetup(p, a.done ? T.gk.land * 0.5 : T.gk.land); }   // (after a power he has sent away he is up sooner: it is still in play)
       break;
     }
     case 'bump': if (a.t >= a.dur) endAct(p); break;
     case 'steal': case 'hit': {
+      if (a.wind && !a.va) { override = avanza(m, p, a, dt); break; }
       if (a.air) {
         // the flying kick keeps the way he was going and lands on the first rival it meets; it is over when he touches the ground
         override = { vx: p.vx, vy: p.vy };
@@ -600,15 +714,22 @@ export function updateAct(m: Match, p: Player, dt: number): { moveScale: number;
         // the arm strike: he goes at the rival, and the first one he meets goes down (or holds, and he bounces off)
         override = { vx: (a.dx ?? p.facing) * T.elbow.v, vy: (a.dy ?? 0) * T.elbow.v };
         if (!a.done) {
-          const o = foes(m, p).find((q) => !LOCK.has(q.state) && q.immuneT <= 0 && q.z <= 12 && Math.abs(q.x - p.x) < T.elbow.hitX && Math.abs(q.y - p.y) < T.elbow.hitY && !(q.role === 'gk' && m.ball.owner === q.id && m.ball.state === 'held'));
+          const o = foes(m, p).find((q) => tocable(m, p, q) && q.immuneT <= 0 && (q.z <= 12 || a.target === q.id) && Math.abs(q.x - p.x) < T.elbow.hitX && Math.abs(q.y - p.y) < T.elbow.hitY && !(q.role === 'gk' && m.ball.owner === q.id && m.ball.state === 'held'));
           if (o) {
             a.done = true;
+            // she jumped: he goes through under her
+            if (a.target === o.id && enElAire(o)) { ole(m, o, p); break; }
+            if (m.ball.owner === o.id && choca(m, o, p)) break;
             const easy = m.ball.owner === o.id && o.control === 'human' && o.controls === 'easy';
             if (m.rng.chance(Math.min(0.97, (easy ? T.elbow.easyP : T.elbow.p) * (furyOn(m, p.team) ? T.fury.hit : 1)))) landBlow(m, p, o);
             else { p.act = null; startStagger(m, p, T.steal.fail); emit(m, 'whiff', p.x, p.y, 0, p.id); break; }
           }
         }
-        if (p.act === a && a.t >= a.dur) { endAct(p); if (!a.done) { startStagger(m, p, T.elbow.whiff); emit(m, 'whiff', p.x, p.y, 0, p.id); } }
+        if (p.act === a && a.t >= a.dur) {
+          endAct(p);
+          if (!a.done && a.target !== undefined) falla(m, p, playerById(m, a.target));
+          else if (!a.done) { startStagger(m, p, T.elbow.whiff); emit(m, 'whiff', p.x, p.y, 0, p.id); }
+        }
         break;
       }
       if (a.t >= a.dur) endAct(p);
@@ -616,13 +737,26 @@ export function updateAct(m: Match, p: Player, dt: number): { moveScale: number;
     }
     case 'tumble': {
       // thrown back by the hit: the push fades out in under half a second
-      if (a.dx || a.dy) { const k = Math.max(0, 1 - a.t / T.fly.fade); override = { vx: (a.dx ?? 0) * k, vy: (a.dy ?? 0) * k }; }
+      if (a.dx || a.dy) {
+        const k = Math.max(0, 1 - a.t / T.fly.fade); override = { vx: (a.dx ?? 0) * k, vy: (a.dy ?? 0) * k };
+        if (a.tira && k > T.chuza.alive) derriba(m, p, a);
+      }
       if (a.t >= a.dur) endAct(p);
       break;
     }
     default: if (a.t >= a.dur) endAct(p); break;   // stagger, dizzy, getup
   }
   return { moveScale, override };
+}
+
+/** El amago, step by step: he keeps at her side with the arm back, and when it is time the blow comes. */
+function avanza(m: Match, p: Player, a: Act, dt: number, slide = false): { vx: number; vy: number } {
+  const o = playerById(m, a.target!);
+  // the ball came to him, or there is nobody there any more
+  if (!o || m.ball.owner === p.id || m.phase !== 'play') { endAct(p); return { vx: p.vx, vy: p.vy }; }
+  const v = acompana(p, o, dt, slide);
+  if (a.t >= a.wind!) suelta(m, p, a);
+  return v;
 }
 
 /** Close enough to the goal for a power shot of the air (and not a keeper). */

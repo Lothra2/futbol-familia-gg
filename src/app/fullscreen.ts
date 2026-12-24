@@ -1,3 +1,7 @@
+import { asset } from '../asset';
+import { LETRERO, letrasHtml, mideUi } from '../ui/lienzo';
+import { icon } from '../ui/menuicons';
+
 /** Full screen on every device that allows it, and clear instructions on the ones that do not (iPhone Safari has no full screen API). */
 const doc = document as Document & { webkitFullscreenElement?: Element; webkitFullscreenEnabled?: boolean; webkitExitFullscreen?: () => Promise<void> };
 const root = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> };
@@ -29,17 +33,21 @@ export async function onFullscreenButton(): Promise<void> {
   showHelp();
 }
 
+/** Inside a frame of another page: what goes to the home screen would be that page. */
+const enMarco = (): boolean => { try { return window.self !== window.top; } catch { return true; } };
+/** The three steps for a device without a button for it, each with its drawing. */
 export function showHelp(): void {
-  if (document.getElementById('fs-help')) return;
-  const ios = isIOS();
-  const steps = ios
-    ? `<li>Toca el botón <b>Compartir</b> (el cuadrado con la flecha hacia arriba) de Safari.</li><li>Elige <b>Añadir a pantalla de inicio</b>.</li><li>Abre el juego desde ese icono nuevo: se ve sin barras y a pantalla completa.</li>`
-    : `<li>Abre el menú del navegador (los tres puntos).</li><li>Elige <b>Instalar app</b> o <b>Añadir a pantalla de inicio</b>.</li><li>Abre el juego desde el icono nuevo: se ve sin barras.</li>`;
-  const box = document.createElement('div');
-  box.id = 'fs-help';
-  box.innerHTML = `<div class="fs-card"><h2>Pantalla completa</h2><p>${ios ? 'El iPhone no deja poner un sitio web en pantalla completa desde el botón. Se hace así, una sola vez:' : 'Este navegador no permite pantalla completa desde el botón. Se puede así:'}</p><ol>${steps}</ol><p class="fs-note">Con el teléfono acostado se ve mejor.</p><button class="btn big primary" id="fs-close">Entendido</button></div>`;
-  document.body.appendChild(box);
-  box.querySelector('#fs-close')!.addEventListener('click', () => box.remove());
+  if (document.getElementById('fs-help')) return; mideUi();
+  const ios = isIOS(), aviso = enMarco() ? 'Aquí el juego va dentro de otra página. Desde su propio sitio se ve sin barras:' : ios ? 'El iPhone no trae un botón para esto. Se hace una sola vez:' : 'Este navegador no trae un botón para esto. Se hace una sola vez:';
+  const pasos: [string, string, string][] = [
+    ios ? [icon('compartir'), 'Toca Compartir', 'el botón de Safari'] : [icon('puntos'), 'Abre el menú', 'los tres puntos del navegador'],
+    ios ? [icon('anadir'), 'Añadir a pantalla de inicio', 'en inglés, Add to Home Screen'] : [icon('anadir'), 'Instalar app', 'o Añadir a pantalla de inicio'],
+    [`<img src="${asset('icons/icon-192.png')}" alt="">`, 'Abre el icono nuevo', 'el juego se ve sin barras'],
+  ];
+  const box = document.createElement('div'); box.className = 'screen dim'; box.id = 'fs-help';
+  box.innerHTML = `<div class="panel pasos"><h2 class="oculto">Pantalla completa</h2>${letrasHtml('PANTALLA COMPLETA', LETRERO)}<p>${aviso}</p><ol class="tpasos">${pasos.map(([dib, que, donde]) => `<li><i>${dib}</i><b>${que}</b><span>${donde}</span></li>`).join('')}</ol><div class="row"><button class="btn primary" id="fs-close" data-focus>Entendido</button></div></div>`;
+  const antes = document.activeElement as HTMLElement | null; box.querySelector('#fs-close')!.addEventListener('click', () => { box.remove(); antes?.focus?.({ preventScroll: true }); });
+  document.getElementById('ui')!.appendChild(box); box.querySelector<HTMLElement>('#fs-close')!.focus({ preventScroll: true });
 }
 
 /** Keeps a class on <body> so the buttons hide themselves when the page is already full screen. */

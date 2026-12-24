@@ -1,5 +1,6 @@
 import type { InputRouter } from './router';
 import { BTNS } from './router';
+import { ventana } from '../ui/ventanas';
 
 const DEAD = 0.22;
 interface PadState { axes: readonly number[]; buttons: readonly { pressed: boolean; value?: number }[] }
@@ -19,7 +20,10 @@ export class GamepadInput {
   slots = 1;
   /** Somebody is playing with a pad (the buttons on the screen step aside), and a pad has just been plugged in or woken up. */
   onUse?: () => void;
-  private navPrev = new Map<number, { dir: string; t: number; a: boolean; b: boolean; v: boolean }>();
+  /** `corre`: the stick comes from a run in the match and has not been let go yet: it chooses nothing. */
+  private navPrev = new Map<number, { dir: string; t: number; a: boolean; b: boolean; v: boolean; corre?: boolean }>();
+  /** The A or the B that pressed something on a screen and is still down: it is not a shot or a sprint until it is let go. */
+  private frio = new Map<number, Set<number>>();
   constructor(private router: InputRouter, private onDisconnect: (index: number) => void, private onConnect?: (index: number) => void) {
     window.addEventListener('gamepaddisconnected', (e) => { this.release((e as GamepadEvent).gamepad.index); this.onDisconnect((e as GamepadEvent).gamepad.index); });
     window.addEventListener('gamepadconnected', (e) => this.onConnect?.((e as GamepadEvent).gamepad.index));
@@ -32,6 +36,8 @@ export class GamepadInput {
     if (mock) return mock;
     try { return Array.from(navigator.getGamepads?.() ?? []); } catch { return []; }
   }
+  /** The pads that are being played with, and whose each one is (for the vibration). */
+  mandos(): { slot: number; pad: any }[] { const P = this.pads(); return [...this.slotOf].flatMap(([i, slot]) => (P[i] ? [{ slot, pad: P[i] }] : [])); }
   private release(i: number): void {
     const s = this.slotOf.get(i); if (s === undefined) return;
     this.router.setAxis(s, `pad${i}`, 0, 0);
@@ -42,35 +48,27 @@ export class GamepadInput {
   /** Is the match being played right now? Otherwise a screen is up and the pad drives it. */
   private playing(): boolean {
     const hud = document.getElementById('hud');
-    return !!hud && !hud.classList.contains('hidden') && !hud.classList.contains('cinema') && !document.querySelector('#pause-menu, #result, #credits-screen, #marcador, #vs');
+    return !!hud && !hud.classList.contains('hidden') && !hud.classList.contains('cinema') && !ventana() && !document.querySelector('#marcador, #vs');
   }
-  /** The pad on a screen: the focus moves with the stick (it repeats while held), A presses what has it, B goes back. */
+  /** The pad on a screen: the focus moves with the stick (it repeats while held), A presses what has it, B goes back. The keys go to the window on top (ui/ventanas.ts) or, with
+   *  none open, to the menu. */
   private nav(i: number, p: PadState, mx: number, my: number): void {
     const now = performance.now(), prev = this.navPrev.get(i) ?? { dir: '', t: 0, a: true, b: true, v: true };
     const dir = Math.abs(my) > 0.5 ? (my < 0 ? 'ArrowUp' : 'ArrowDown') : Math.abs(mx) > 0.5 ? (mx < 0 ? 'ArrowLeft' : 'ArrowRight') : '';
     const a = down(p.buttons[0]), b = down(p.buttons[1]);
-    const box = [...document.querySelectorAll<HTMLElement>('#pause-menu, #result, #credits-screen')].pop();
-    if (dir && (dir !== prev.dir || now > prev.t)) {
+    if (!dir) prev.corre = false;
+    if (dir && !prev.corre && (dir !== prev.dir || now > prev.t)) {
       prev.t = now + (dir !== prev.dir ? 380 : 150);
       const act = document.activeElement as HTMLInputElement | null;
       if (act && act.tagName === 'INPUT' && act.type === 'range' && (dir === 'ArrowLeft' || dir === 'ArrowRight')) {
         // a slider: the stick turns it
         act.value = String(Math.max(Number(act.min || 0), Math.min(Number(act.max || 100), Number(act.value) + (dir === 'ArrowRight' ? 5 : -5))));
         act.dispatchEvent(new Event('input', { bubbles: true })); act.dispatchEvent(new Event('change', { bubbles: true }));
-      } else if (box) {
-        // the pause, the result and the credits have no keys of their own: the focus walks their buttons
-        const items = [...box.querySelectorAll<HTMLElement>('button:not([disabled])')].filter((e) => e.offsetParent !== null);
-        const at = items.indexOf(document.activeElement as HTMLElement), step = dir === 'ArrowDown' || dir === 'ArrowRight' ? 1 : -1;
-        if (items.length) items[at < 0 ? 0 : (at + step + items.length) % items.length]!.focus();
       } else key(dir, 'Pad' + dir);
     }
     prev.dir = dir;
-    if (a && !prev.a) {
-      const act = document.activeElement as HTMLElement | null;
-      if (box) { if (act && box.contains(act) && act.tagName === 'BUTTON') act.click(); else box.querySelector<HTMLElement>('button:not([disabled])')?.focus(); }
-      else key('Enter', 'PadA');
-    }
-    if (b && !prev.b) { if (document.getElementById('pause-menu')) this.router.pause(); else if (!box) key('Escape', 'PadB'); }
+    if (a && !prev.a) key('Enter', 'PadA');
+    if (b && !prev.b) key('Escape', 'PadB');
     prev.a = a; prev.b = b;
     this.navPrev.set(i, prev);
   }
@@ -96,15 +94,16 @@ export class GamepadInput {
       if (pv) pv.v = view; else this.navPrev.set(i, { dir: '', t: 0, a: true, b: true, v: view });
       if (!this.playing()) {
         this.router.setAxis(slot, src, 0, 0); for (const k of BTNS) this.router.setButton(slot, src, k, false);
-        this.nav(i, p, mx, my);
+        this.nav(i, p, mx, my); this.frio.set(i, new Set([0, 1].filter((k) => down(b[k]))));
         const st = down(b[9]); if (st && !this.prevStart.get(i)) this.router.pause(); this.prevStart.set(i, st);
         return;
       }
-      const np = this.navPrev.get(i); if (np) { np.a = true; np.b = true; np.dir = ''; }
+      const np = this.navPrev.get(i); if (np) { np.a = true; np.b = true; np.dir = ''; np.corre = true; }
+      const frio = this.frio.get(i); frio?.forEach((k) => { if (!down(b[k])) frio.delete(k); });
       this.router.setAxis(slot, src, mx, my);
-      this.router.setButton(slot, src, 'shoot', down(b[0]));
+      this.router.setButton(slot, src, 'shoot', down(b[0]) && !frio?.has(0));
       this.router.setButton(slot, src, 'pass', down(b[2]));
-      this.router.setButton(slot, src, 'sprint', down(b[1]) || down(b[5]) || down(b[7]));
+      this.router.setButton(slot, src, 'sprint', (down(b[1]) && !frio?.has(1)) || down(b[5]) || down(b[7]));
       this.router.setButton(slot, src, 'special', down(b[3]));
       this.router.setButton(slot, src, 'jump', down(b[4]) || down(b[6]));
       const start = down(b[9]);

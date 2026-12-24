@@ -8,9 +8,9 @@ import { specialKind } from '../core/specials';
 import { J_COLORS } from './colors';
 import { wx, sy } from '../core/proj';
 import { services } from '../app/services';
+import { letrero } from './letras';
 
 const INK = 0x2a1b3d;
-const font = (px: number, color: string): Phaser.Types.GameObjects.Text.TextStyle => ({ fontFamily: 'Pixelify, sans-serif', fontSize: `${px}px`, fontStyle: 'bold', color, stroke: '#2A1B3D', strokeThickness: 3 });
 const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
 
 /**
@@ -23,24 +23,31 @@ export class Aim {
   /** Marks on the grass (aura, ring of the receiver): below every player, like the ring of the one you move. */
   private gg: Phaser.GameObjects.Graphics;
   private g: Phaser.GameObjects.Graphics;
-  private label: Phaser.GameObjects.Text;
-  private star: Phaser.GameObjects.Text;
+  private label: Phaser.GameObjects.Image;
+  private star: Phaser.GameObjects.Image;
   private lobCue = false;
 
-  private who: Phaser.GameObjects.Text;
+  private who: Phaser.GameObjects.Image;
+  /** Puts a word in the letters of the game (each one is painted once): white at the top and `c` below, or only `c` without an edge. */
+  private pon(o: Phaser.GameObjects.Image, txt: string, c: number, x: number, y: number, liso = false): void {
+    const key = `aim_${c}_${txt}`; if (!this.scene.textures.exists(key)) this.scene.textures.addCanvas(key, letrero(txt, { k: 1, bandas: liso ? [c, c, c] : [0xffffff, c, c], tinta: liso ? 0 : 1, sombra: 0, inclina: liso ? 0 : 0.14 }));
+    o.setTexture(key).setPosition(Math.round(x), Math.round(y)).setVisible(true);
+  }
   /** The last change of player of each person: who, when (s of the scene) and whether it was a change without the ball. */
   private sw: { id: number; at: number; big: boolean }[] = [];
   private now = 0;
   /** The control has just moved to `id`: for a moment a ring opens at his feet and an arrow drops on him. */
   switched(id: number, big: boolean): void { this.sw = this.sw.filter((s) => s.id !== id); this.sw.push({ id, at: this.now, big }); }
   constructor(private scene: Phaser.Scene) {
-    this.who = scene.add.text(0, 0, '', font(9, '#2a1b3d')).setOrigin(0.5, 1).setDepth(902).setResolution(1).setVisible(false).setStroke('#ffffff', 0);
+    this.who = scene.add.image(0, 0, '__DEFAULT').setOrigin(0.5, 0.5).setDepth(902).setVisible(false);
     this.gg = scene.add.graphics().setDepth(199.6);
     this.g = scene.add.graphics().setDepth(900);
-    this.label = scene.add.text(0, 0, '', font(10, '#ffffff')).setOrigin(0.5, 1).setDepth(901).setResolution(1).setVisible(false);
-    this.star = scene.add.text(0, 0, '', font(10, '#ffe45c')).setOrigin(0.5, 1).setDepth(901).setResolution(1).setVisible(false);
+    this.label = scene.add.image(0, 0, '__DEFAULT').setOrigin(0.5, 1).setDepth(901).setVisible(false);
+    this.star = scene.add.image(0, 0, '__DEFAULT').setOrigin(0.5, 1).setDepth(901).setVisible(false);
   }
 
+  /** Nothing of this is in a replay: there is nobody to aim with. */
+  clear(): void { this.g.clear(); this.gg.clear(); for (const o of [this.who, this.label, this.star]) o.setVisible(false); }
   destroy(): void { this.gg.destroy(); this.g.destroy(); this.label.destroy(); this.star.destroy(); this.who.destroy(); }
 
   update(m: Match, time: number): void {
@@ -95,14 +102,14 @@ export class Aim {
     g.fillStyle(INK, 1).fillTriangle(ax + Math.round(Math.cos(a) * 2), ay + Math.round(Math.sin(a) * 2), bx - Math.round(Math.cos(a) * 2), by + Math.sign(by - cy), dx - Math.round(Math.cos(a) * 2), dy + Math.sign(dy - cy));
     g.fillStyle(col, 1).fillTriangle(ax, ay, bx, by, dx, dy);
     g.fillStyle(INK, 1).fillCircle(Math.round(cx - Math.cos(a) * 6), Math.round(cy - Math.sin(a) * 6), 6).fillStyle(col, 1).fillCircle(Math.round(cx - Math.cos(a) * 6), Math.round(cy - Math.sin(a) * 6), 5);
-    this.who.setText(String((p.humanSlot ?? 0) + 1)).setPosition(Math.round(cx - Math.cos(a) * 6), Math.round(cy - Math.sin(a) * 6) + 5).setVisible(true);
+    this.pon(this.who, String((p.humanSlot ?? 0) + 1), INK, cx - Math.cos(a) * 6, cy - Math.sin(a) * 6, true);
   }
 
   private one(m: Match, p: Player, time: number): void {
     const g = this.g, ground = this.gg, x = Math.round(wx(p.x, p.y)), gy = Math.round(sy(p.y)), col = J_COLORS[p.humanSlot ?? 0] ?? 0xffd447;
     const full = p.controls === 'full';
     const shooting = full && p.shoot.down, passing = full && p.pass.down;
-    // the special is ready: a pulsing aura at the feet and a star over the head
+    // the special is ready: a pulsing aura at the feet and the word over the head (on a touch screen its button says it)
     const ready = m.bar[p.team] >= T.bar.max && p.role !== 'gk';
     if (ready) {
       const inZone = specialKind(p) === 'arcoiris' || Math.abs(goalX(p.team) - p.x) <= PITCH.w * T.special.zone;
@@ -111,7 +118,7 @@ export class Aim {
       ground.strokeEllipse(x, gy, 26 + k * 6, 10 + k * 3);
       if (inZone) {
         ground.lineStyle(1, 0xffffff, 0.5 * k); ground.strokeEllipse(x, gy, 34 + k * 8, 14 + k * 4);
-        if (!shooting && !passing) this.star.setVisible(true).setText('★ ESPECIAL').setPosition(x, Math.round(sy(p.y) - 60 - Math.round(k * 2)));
+        if (!shooting && !passing && p.z <= 3 && !services.touch?.puesta) this.pon(this.star, '¡ESPECIAL!', 0xffd447, x, sy(p.y) - 58 - Math.round(k * 2));
       }
     }
     // the teammate the pass would reach (small mark while no button is held, bright while the pass button is)
@@ -148,7 +155,7 @@ export class Aim {
       g.fillStyle(color, 1).fillRect(bx, by, Math.round(w * fill), 4);
       if (passing) g.fillStyle(0xffffff, 1).fillRect(bx + Math.round(w * 0.5), by - 1, 1, 6);
       if (shooting && fill >= 0.98 && Math.floor(time * 12) % 2) g.fillStyle(0xffffff, 0.9).fillRect(bx, by, w, 4);
-      this.label.setVisible(true).setText(text).setColor(shooting ? (fill >= 0.98 ? '#ff9a7a' : '#ffe45c') : lob ? '#7be3ff' : '#ffffff').setPosition(x, by - 3);
+      this.pon(this.label, text, shooting ? (fill >= 0.98 ? 0xff7a4a : 0xffd447) : lob ? 0x7be3ff : 0xd8e4ff, x, by - 2);
     }
   }
 }

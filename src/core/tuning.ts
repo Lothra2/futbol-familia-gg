@@ -5,10 +5,10 @@ export const T = Object.freeze({
   staminaMax: 100, staminaRecover: 30, staminaWait: 0.5, staminaUnlock: 35,
   jumpV: 220, jumpG: 760,
   /** El salto (Nekketsu): Salto, or Tiro and Pase together, lifts the player `v` (he comes down in a bit over half a second; `cd` s on the ground
-   *  before the next one). In the air he steers `air` of what he does on the ground and with the ball goes at `carry` of his speed. A ball
+   *  before the next one, `again` s if he has been hopping without a pause: whoever jumps for the sake of it gets caught on the way down). In the air he steers `air` of what he does on the ground and with the ball goes at `carry` of his speed. A ball
    *  between `lo` and `hi` px over his feet can be struck: from `headZ` up with the head, below with the foot, `prep` s after the press. He
    *  takes down a ball that is at most `ctrl` px over his feet (or `lo` under them). */
-  jump: { v: 220, cd: 0.22, air: 0.4, carry: 0.85, lo: -8, hi: 46, headZ: 18, prep: 0.07 },
+  jump: { v: 220, cd: 0.22, again: 0.5, air: 0.4, carry: 0.85, lo: -8, hi: 46, headZ: 18, prep: 0.07 },
   /** La patada giratoria: Tiro in the air with the ball. Harder and straighter than a shot from the ground, and it counts as a shot first time
    *  for the keeper (he is slower to it). The player hangs in the air for the kick: he is lifted `hang` again when he starts it. */
   spin: { v: 430, vz: 24, err: 9, prep: 0.15, hang: 90 },
@@ -35,10 +35,49 @@ export const T = Object.freeze({
   pace: 0.8,
   /** Súper patada (Nekketsu): after `at` px of dribble without stopping, inside `range` of the goal, the player flashes for `window` s (`easyWindow`
    *  for a child) and Tiro then is a super shot. Its goal chance is `base` falling by `fall` across the range; it flies `durK` of a special's time. */
-  super: { at: 200, still: 0.3, window: 0.6, easyWindow: 1.0, range: 420, base: 0.33, fall: 0.2, cap: 0.85, easyBonus: 0.1, durK: 0.8, hitR: 16, aiTake: 0.3 },
+  super: { at: 200, still: 0.3, window: 0.6, easyWindow: 1.0, range: 420, base: 0.33, fall: 0.2, cap: 0.85, easyBonus: 0.1, durK: 0.8, hitR: 16, aiTake: 0.3,
+    /** What the keeper of each difficulty leaves of the chance of a power shot of the family. */
+    keeper: { tranquilos: 1.1, normales: 0.82, campeones: 0.6 } as Record<string, number> },
   /** Players sent flying (Nintendo World Cup): the push of a slide and of a power shot along the ground, how fast it fades, and the lift. One who
    *  comes down faster than `bounceMin` bounces once, with `bounce` of the speed he fell with. */
   fly: { slide: 150, slideVz: 190, shot: 230, shotVz: 280, fade: 0.45, steal: 110, stealVz: 150, bump: 160, bumpVz: 170, bounce: 0.4, bounceMin: 140 },
+  // ---- los lances (lances.ts): the duels between two players, what is seen coming and what is answered
+  /** El amago: a blow of the AI at somebody a person moves is seen coming. He runs beside her with the arm back for `wind` s (a slide takes `slide` of
+   *  it, an arm strike `elbow`), no faster than `follow` times his sprint and turning no quicker than `turn` px/s². Then it lands if she is still
+   *  within reach (`slack` px more than a blow of hers). If she got away from it he stumbles `miss` s. `dash`: of his own speed, what he does before a slide. */
+  amago: { wind: { tranquilos: 0.58, normales: 0.38, campeones: 0.3 } as Record<string, number>, slide: 0.6, elbow: 0.75, follow: 1.08, turn: 220, slack: { x: 1, y: 0 }, miss: 0.55, side: 12, dash: 0.8, bar: 4 },
+  /** ¡Olé!: whoever is more than `z` px over the grass when a blow, an arm strike or a slide gets to him. The other one goes over on his face for `down` s
+   *  (after a slide he stays on the grass `slide` s); the star bar gets `bar`, he runs `boost` times faster for `run` s and, with the ball less than `near` px
+   *  from the goal, the súper patada opens at once for `flash` s. `ai`: how often the rivals jump over the slide of a person. */
+  ole: { z: 5, down: 1.4, slide: 0.8, bar: 10, boost: 1.15, run: 1.2, flash: 1.1, near: 280, ai: { tranquilos: 0, normales: 0.12, campeones: 0.3 } as Record<string, number> },
+  /** El toro: a rival of the AI somebody has laughed at (chance `taunt`), or who has been knocked down `hits` times in a row (chance `again`), gets up seeing red. If the
+   *  person who did it is within `near` px he paws the ground `wind` s and charges at her at `v` px/s for at most `dur` s, turning no more than `turn` rad/s.
+   *  Whoever he runs over flies (`push`, `vz`, down `extra` times longer), his own mates too. If she jumps him or steps aside (he went past within `close` px) he
+   *  goes over flat for `down` s and the star bar gets `bar`. There are at least `every` s between two bulls. */
+  toro: { taunt: { tranquilos: 0.7, normales: 0.9, campeones: 1 } as Record<string, number>, again: { tranquilos: 0.2, normales: 0.5, campeones: 0.7 } as Record<string, number>, hits: 2, near: 280, wait: 6, every: 12,
+    wind: { tranquilos: 1.0, normales: 0.8, campeones: 0.65 } as Record<string, number>, v: { tranquilos: 175, normales: 220, campeones: 250 } as Record<string, number>, turn: { tranquilos: 0.7, normales: 1.2, campeones: 1.7 } as Record<string, number>,
+    dur: 1.5, hitX: 13, hitY: 11, push: 250, vz: 290, extra: 1.2, close: 46, down: 2.6, bar: 20 },
+  /** ¡Chuza!: a body that was sent flying takes down the mates it meets. It goes for the nearest one inside `reach` px and `cone` rad of the way it was hit (the
+   *  push grows up to `max` px/s to get there), and whoever it touches (`dx`, `dy`, `z`) flies on with `keep` of the push, for as long as he
+   *  has been in the air more than `alive` s. `bar` for each one after the first, up to `pins`. */
+  chuza: { reach: 72, cone: 0.75, from: 90, max: 340, dx: 13, dy: 12, z: 30, keep: 0.92, vz: 175, alive: 0.12, pins: 5, bar: 6 },
+  /** La devuelta: Tiro just when the power of a rival gets there, once every `lock` s. Pressed at most `perfect` s before, whoever a person moves sends it back as his own
+   *  power (the ball within `dx`, `dy`, `z` of him); at most `good` s before, he stops it with his chest and it is his (`back`: how fast it pushes him, for `freno` s). The chance of a goal
+   *  of a power that has been sent back is `p`, `step` more each time (never over `cap`), and it takes `faster` of the time. `ai`: how often a rival of the AI sends
+   *  back the one of a person. If it gets to the keeper, the same press turns a goal into a save with the chances of `keeper`. A child has `easy` times the time. */
+  vuelta: { perfect: 0.16, good: 0.36, lock: 0.55, easy: 1.6, dx: 15, dy: 24, z: 46, back: 210, freno: 0.36, p: 0.4, step: 0.12, cap: 0.9, faster: 0.86, min: 0.42, max: 6, ai: { tranquilos: 0, normales: 0.14, campeones: 0.32 } as Record<string, number>,
+    keeper: { perfect: 0.7, good: 0.35 }, bar: 14, stop: 6, run: 112 },
+  /** El corte: a person who hits, slides at or charges a rival who is loading his power takes it away from him (`bar` for the star). */
+  corte: { bar: 10 },
+  /** ¡Choque!: a blow or a slide gets to the ball just when the boot of the one who has it is on its way (or he has been holding the shot for `hold` s). Both push for
+   *  `dur` s and whoever hammers more takes it: near the goal it leaves as his power (`bonus` more chance), anywhere else he comes out with it and running. The
+   *  other one flies. `ai`: how many times a second each difficulty pushes (give or take `var`), `easy`: what a push of a child is worth, `every`: s between two. */
+  choque: { dur: 1.0, hold: 0.1, every: 5, ai: { tranquilos: 2.6, normales: 5.2, campeones: 7 } as Record<string, number>, var: 0.25, easy: 1.6, px: 2, max: 14, gap: 12, bonus: 0.12, push: 240, vz: 230, bar: 10, lead: 7 },
+  /** La racha: good things a team with a person does in a row, less than `gap` s apart. Each one makes the star bar fill `step` faster, up to `max` times. */
+  racha: { gap: 6, step: 0.1, max: 1.6 },
+  /** El dojo (dojo.ts, only in the practice): the one who wakes up waits `first` s and then swings every `golpe` s at whoever has the ball, from `reach` px and never closer
+   *  than `side`, or lets a power go `poder` s after the last one was over, `lejos` px in front of her: it takes `lento` times longer to get there. `speed`: he runs as a person does. */
+  dojo: { first: 1.4, golpe: 2.4, poder: 1.8, side: 20, reach: 38, lejos: 250, lento: 1.35, speed: 1.25 },
   // ---- ball (6.2)
   ballR: 3, gravity: 520, airDrag: 0.12, rollA: 40, rollB: 0.9, bounceV: 0.55, bounceH: 0.85, bounceMin: 50, spinAccel: 260, spinDecay: 1.2,
   ballMax: 600, postE: 0.7, netDamp: 0.2, postR: 2, postH: 28, barZ: 28,
@@ -91,6 +130,10 @@ export const T = Object.freeze({
   // `buffer` s before the ball arrives) is a better chance and surprises the keeper, and a tapped shot with the keeper off his line is a chip over him
   chance: { k: 1.3, neutral: 0.55, near: 60, far: 220, farFloor: 0.15, lateral: 72, lateralSpan: 168, lateralPen: 0.35, corner: 0.15, cornerGap: 21, traffic: 0.15, trafficDist: 14, first: 0.15, firstReact: 0.08, aim: 27 },
   buffer: 0.3, bufferArrive: 0.25,
+  /** How the game answers a person (never the AI). `cola`: s a button pressed too soon (he is finishing a kick, getting up, about to land) waits to be
+   *  obeyed. `anticipo`: the leg goes back while the button is down, so the ball leaves this many s after she lets it go and not after the whole
+   *  wind-up. `pase`: with a pass of a mate on its way to her, Tiro and Pase wait up to this long for it (a first time shot) instead of being a slide. */
+  mando: { cola: 0.16, anticipo: 0.035, pase: 0.9 },
   vasel: { out: 18, near: 70, range: 180, up: 21 },
   // crosses (mejora 2): a high pass from the wing in the last `zone` px goes to the far post, `snap` px around the spot is where a forward is picked up
   cross: { zone: 250, wing: 140, post: 38, far: 24, snap: 110, aiChance: 0.4 },
@@ -121,7 +164,7 @@ export const T = Object.freeze({
    *  soon or never just the base times `mult`. A child on easy controls has zones `easyWide` times wider around the same middle, and if she
    *  never presses it counts as green. With no person behind it the chance is the base. */
   // (`jog`: how fast he keeps moving while it loads, of his running speed)
-  charge: { jog: 0.55, dur: 0.9, aiDur: 0.45, defDur: 0.75, lock: 0.12, good: [0.5, 0.96] as readonly number[], perfect: [0.66, 0.84] as readonly number[], mult: 0.69, pPerfect: 0.22, pGood: 0.10, dPerfect: 0.15, dGood: 0.07, easyWide: 2 },
+  charge: { jog: 0.55, dur: 0.9, aiDur: 0.45, defDur: 0.95, lock: 0.12, good: [0.5, 0.96] as readonly number[], perfect: [0.66, 0.84] as readonly number[], mult: 0.69, pPerfect: 0.22, pGood: 0.10, easyWide: 2, near: 170, doble: 0.12, junta: 1.1 },
   /** Los remates de poder en el aire (Nekketsu): Tiro in the air with the ball, or a header or an overhead kick at goal, inside `range` px of
    *  the goal, is the power shot of the player. Kicking it with the ball right at the top of the jump (falling or rising slower than `apexV`)
    *  adds `apex` to its chance. */
@@ -133,24 +176,34 @@ export const T = Object.freeze({
   // ---- keepers (6.7)
   // (`clear`: how far from the goal line the rivals stay while the keeper has the ball in his hands; `clearFor`: s they keep going back after he lets it go)
   // (`thorPower`: what is left of the chance of a power shot or a special of the rivals against Thor)
-  gk: { beatenBy: 6, thorPower: 0.68, clear: 210, clearFor: 0.7, humanHold: 4, humanLock: 0.3, punt: 260, out: 0.12, outMin: 6, outMax: 28, area: 96, moveV: 150, diveV: 330, diveT: 0.6, land: 0.5, holdMin: 1.0, holdMax: 1.5, catchV: 380, looseV: 120,
+  gk: { thorPower: { tranquilos: 0.6, normales: 0.68, campeones: 0.84 } as Record<string, number>, clear: 210, clearFor: 0.7, humanHold: 4, humanLock: 0.3, punt: 260, out: 0.12, outMin: 6, outMax: 28, area: 96, moveV: 150, diveV: 330, diveT: 0.6, land: 0.5, holdMin: 1.0, holdMax: 1.5, catchV: 380, looseV: 120,
         contact: 20, zReach: 30, punch: { vx: 160, vy: 230, vz: 120 }, tipOver: 0.25, speedPen: 300, speedPenSpan: 500, highPen: 0.8, farPen: 0.8, farFree: 6, rebound: 42,
-        /** He stretches for any shot more than `diveAt` px from him that arrives within `diveIn` s (he no longer stands and watches it). */
-        diveAt: 8, diveIn: 0.9,
+        /** The stretch: for a shot more than `diveAt` px from him he leaves the ground `lanza` s before it gets to him (sooner if it is so far that he needs it),
+         *  never past `palo` px from the middle, and his hands go `brazo` px ahead of him; until then he goes to meet it with short steps (`paso` of his run). A
+         *  shot that is going to beat him goes `corto` px past his fingers, or he leaves `tarde` s before it. The ball is in his hands `manos` px in front of him. */
+        diveAt: 8, lanza: 0.28, palo: 46, brazo: 18, paso: 0.35, corto: 12, tarde: 0.1, manos: 10,
+        /** For a ball higher than `salta` px he jumps (`saltaV` px/s at most). `saleV`: how fast he goes out to meet a power. A hard ball he keeps pushes him back at `empuja`
+         *  px/s at most, and one that comes straight at him at `arrastra` px/s and beats him takes him into the net.
+         *  `poder`: how hard a power he keeps is. */
+        salta: 16, saltaV: 230, saleV: 170, empuja: 90, arrastra: 380, poder: 700,
         /** A power shot he stops stays in his hands with this times his skill; the rest he parries back into play. */
         superHold: 0.5,
         /** The angle: he stands on the line from the ball to the middle of his goal, `k0` of the way across with the ball far and `k1` with it
-         *  inside `near` px (never more than `max` px from the middle), and comes `outNear` px off his line when a rival brings it that close. */
-        angle: { k0: 0.35, k1: 0.62, near: 220, max: 30, outNear: 38, carrier: 170 },
+         *  inside `near` px (never more than `max` px from the middle), and comes `outNear` px off his line when a rival brings it that close. The further
+         *  it goes the less he follows it; `lejos` px more than `near` away he stays in the middle. */
+        angle: { k0: 0.35, k1: 0.62, near: 220, lejos: 320, max: 30, outNear: 38, carrier: 170, antes: 0.2 },
         /** The one on one: a rival who carries the ball inside `zone` px of the goal line (`wide` px each side of the middle) with no defender
          *  within `free` px gets the keeper at his feet. At `contact` px he takes it with `p` times his skill (`easyP` from a child on easy
-         *  controls); if he misses he is on the ground and the goal is open. He waits `cd` s before the next one. */
-        rush: { zone: 105, wide: 70, free: 26, contact: 13, p: 0.8, easyP: 0.5, cd: 2.5 },
+         *  controls); if he misses he is on the ground and the goal is open. He waits `cd` s before the next one. The one who loses the ball
+         *  trips over him: `down` s on his face (`easyDown` for a child), thrown on at `vuela` px/s, `lado` px/s to one side and `vz` up. */
+        rush: { zone: 105, wide: 70, free: 26, contact: 13, p: 0.8, easyP: 0.5, cd: 2.5, down: 0.95, easyDown: 0.6, vuela: [95, 135], lado: 55, vz: 120 },
+        /** On the grass he puts his hands on a loose ball within `reach` px (below `z`, slower than `v`). */
+        suelo: { reach: 20, z: 14, v: 110 },
         /** A loose ball in his box slower than `v` is his when he is nearer to it than any rival (by `edge` px). */
         loose: { v: 220, area: 112, wide: 95, edge: 14 },
         /** A high ball that comes down inside `area` px of his line and `wide` px of the middle: he goes under it and takes it once it is
-         *  below `z` px and within `reach` px of him, when it is slower than `v`. */
-        claim: { area: 84, wide: 80, z: 40, reach: 12, v: 320 } },
+         *  below `z` px and within `reach` px of him, when it is slower than `v`. If it is going to be right over him in `sube` s he goes up for it. */
+        claim: { area: 84, wide: 80, z: 40, reach: 12, v: 320, sube: 0.18 } },
 });
 export const SPECIAL_BASE = { arcoiris: 0.70, burbuja: 0.75, canonazo: 0.72, estrellas: 0.70, carrera: 0.72, relampago: 0.72 } as const;
 
@@ -173,9 +226,9 @@ export const KEEPERS = {
 /** How the family mates (always AI-controlled) play. They do not change with the difficulty of the rivals. */
 export const MATES = { puddle: 0.75, gkRush: 1, gkClaim: 0.9, jumpShot: 0.25, speed: 0.92, reaction: 0.30, shotErr: 15, slideHuman: 0, press: 1, keeperSkill: 1, keeperReact: 0, star: 1, special: 0.5 } as const;
 export const DIFFICULTY = {
-  tranquilos: { puddle: 0.5, gkRush: 0, gkClaim: 0.15, jumpShot: 0.1, punch: 0.05, superTake: 0.15, speed: 0.70, reaction: 0.55, shotErr: 24, slideHuman: 0, press: 1, keeperSkill: 0.72, keeperReact: 0.12, star: 0.5, special: 0.35 },
-  normales: { puddle: 0.75, gkRush: 0.5, gkClaim: 0.4, jumpShot: 0.25, punch: 0.3, superTake: 0.7, speed: 1.0, reaction: 0.25, shotErr: 14, slideHuman: 0.25, press: 1, keeperSkill: 1.2, keeperReact: 0.02, star: 0.75, special: 0.50 },
-  campeones: { puddle: 0.9, gkRush: 0.85, gkClaim: 0.6, jumpShot: 0.35, punch: 0.5, superTake: 0.75, speed: 1.00, reaction: 0.18, shotErr: 9, slideHuman: 0.5, press: 2, keeperSkill: 1.3, keeperReact: -0.05, star: 1.0, special: 0.60 },
+  tranquilos: { puddle: 0.5, gkRush: 0, gkClaim: 0.15, jumpShot: 0.1, punch: 0.14, superTake: 0.15, speed: 0.70, reaction: 0.55, shotErr: 24, slideHuman: 0, press: 1, keeperSkill: 0.72, keeperReact: 0.12, star: 0.5, special: 0.35 },
+  normales: { puddle: 0.75, gkRush: 0.5, gkClaim: 0.4, jumpShot: 0.25, punch: 0.45, superTake: 0.8, speed: 1.0, reaction: 0.25, shotErr: 14, slideHuman: 0.25, press: 1, keeperSkill: 1.2, keeperReact: 0.02, star: 0.75, special: 0.50 },
+  campeones: { puddle: 0.9, gkRush: 0.85, gkClaim: 0.6, jumpShot: 0.35, punch: 0.75, superTake: 0.9, speed: 1.00, reaction: 0.18, shotErr: 9, slideHuman: 0.5, press: 2, keeperSkill: 1.3, keeperReact: -0.05, star: 1.0, special: 0.60 },
 } as const;
 
 /** How each kingdom plays (mejora 5). The rivals of a species follow their style on top of the difficulty: `press` more players press the carrier, `steal` multiplies

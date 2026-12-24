@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { letrero, type Letra } from './letras';
 import type { Ball, Match, Player, SpecialKind } from '../core/state';
 import { BOUNDS, sx, sy } from '../core/proj';
 
@@ -22,36 +23,47 @@ export class Recorder {
   clip(secs: number): Snap[] { const end = this.rt; return this.frames.filter((f) => f.rt >= end - secs); }
 }
 
-const font = (px: number, color = '#ffffff'): Phaser.Types.GameObjects.Text.TextStyle => ({ fontFamily: 'Pixelify, sans-serif', fontSize: `${px}px`, fontStyle: 'bold', color, stroke: '#2A1B3D', strokeThickness: Math.max(3, Math.round(px / 6)) });
-
-/** The look of a replay on TV: cinema bars, a warm tint, thin scan lines, a blinking REPETICIÓN badge and the hint to skip it. */
+/** The look of a replay on TV: the cinema bars close in, a warm tint, thin scan lines, and in the letters of the game a badge that blinks and how to skip it. */
 export class ReplayOverlay {
   private g: Phaser.GameObjects.Graphics;
   private tint: Phaser.GameObjects.Rectangle;
-  private tag: Phaser.GameObjects.Text;
-  private hint: Phaser.GameObjects.Text;
+  private tag: Phaser.GameObjects.Image;
+  private hint: Phaser.GameObjects.Image;
   constructor(scene: Phaser.Scene) {
+    const rotulo = (key: string, txt: string, L: Letra, ox: number): Phaser.GameObjects.Image => { if (!scene.textures.exists(key)) scene.textures.addCanvas(key, letrero(txt, L)); return scene.add.image(0, 0, key).setOrigin(ox, 0.5).setDepth(5301).setScrollFactor(0).setVisible(false); };
     this.tint = scene.add.rectangle(0, 0, 10, 10, 0xffe2b0).setOrigin(0, 0).setDepth(5290).setScrollFactor(0).setBlendMode(Phaser.BlendModes.MULTIPLY).setVisible(false);
     this.g = scene.add.graphics().setDepth(5300).setScrollFactor(0).setVisible(false);
-    this.tag = scene.add.text(0, 0, 'REPETICIÓN', font(11, '#ffffff')).setOrigin(0, 0.5).setDepth(5301).setScrollFactor(0).setResolution(1).setVisible(false);
-    this.hint = scene.add.text(0, 0, 'toca para saltar', font(9, '#d8caf0')).setOrigin(1, 1).setDepth(5301).setScrollFactor(0).setResolution(1).setVisible(false);
+    this.tag = rotulo('rep_tag', 'REPETICIÓN', { k: 1, bandas: [0xffffff, 0xffffff, 0xffc9d2], tinta: 1, sombra: 1, inclina: 0.16 }, 0);
+    this.hint = rotulo('rep_hint', 'TOCA PARA SALTAR', { k: 1, bandas: [0xffffff, 0xd8caf0, 0xb8a4e0], tinta: 1, sombra: 0, inclina: 0 }, 1);
   }
   show(on: boolean): void { this.g.setVisible(on); this.tint.setVisible(on); this.tag.setVisible(on); this.hint.setVisible(on); if (!on) this.g.clear(); }
-  draw(W: number, H: number, t: number, slow: number): void {
+  /** `t`: seconds since it began. */
+  draw(W: number, H: number, t: number): void {
     const g = this.g; g.clear();
     this.tint.setSize(W, H);
-    const bar = Math.max(18, Math.round(H * 0.075));
+    const u = Math.min(1, t / 0.16), alto = Math.max(18, Math.round(H * 0.075)), bar = Math.round(alto * (1 - (1 - u) ** 2));
     g.fillStyle(0x080410, 1).fillRect(0, 0, W, bar).fillRect(0, H - bar, W, bar);
     g.fillStyle(0xff5e7e, 1).fillRect(0, bar, W, 2).fillRect(0, H - bar - 2, W, 2);
     for (let y = bar + 1; y < H - bar; y += 3) { g.fillStyle(0x000000, 0.07).fillRect(0, y, W, 1); }
     for (let i = 0; i < 4; i++) { g.fillStyle(0x000000, 0.14 - i * 0.03); const e = 6 + i * 8; g.fillRect(0, bar, W, e).fillRect(0, H - bar - e, W, e).fillRect(0, bar, e, H).fillRect(W - e, bar, e, H); }
-    const blink = Math.floor(t * 2) % 2 === 0;
-    if (blink) g.fillStyle(0xff3b3b, 1).fillCircle(16, bar / 2, 6).lineStyle(2, 0x2a1b3d, 1).strokeCircle(16, bar / 2, 6);
-    this.tag.setPosition(28, bar / 2 + 1);
-    this.hint.setPosition(W - 8, H - bar / 2 + 5);
-    void slow;
+    // the red light of the camera, square like everything else
+    const cy = Math.round(bar - alto / 2); if (Math.floor(t * 2) % 2 === 0) { g.fillStyle(0x2a1b3d, 1).fillRect(10, cy - 4, 12, 8).fillRect(12, cy - 6, 8, 12); g.fillStyle(0xff3b3b, 1).fillRect(11, cy - 3, 10, 6).fillRect(13, cy - 5, 6, 10); g.fillStyle(0xffb0b0, 1).fillRect(13, cy - 3, 2, 2); }
+    this.tag.setPosition(25, cy);
+    this.hint.setPosition(W - 8, H - cy);
   }
   destroy(): void { this.g.destroy(); this.tint.destroy(); this.tag.destroy(); this.hint.destroy(); }
+}
+
+/** The moment `u` of the way between two snapshots: at half speed the recording alone would show every picture twice. Who jumps (a cut) does not slide. */
+export function entreFotos(a: Snap, b: Snap, u: number): Snap {
+  const l = (p: number, q: number): number => p + (q - p) * u;
+  const va = <T extends { x: number; y: number; z: number }>(p: T, q: T | undefined, max: number): T => (q && Math.abs(q.x - p.x) + Math.abs(q.y - p.y) < max ? { ...p, x: l(p.x, q.x), y: l(p.y, q.y), z: l(p.z, q.z) } : { ...p });
+  return { ...a, rt: l(a.rt, b.rt), ball: va(a.ball, b.ball, a.ball.state === 'scripted' ? 70 : 30), ps: a.ps.map((p, i) => {
+    const q = b.ps[i], o = va(p, q, 30);
+    if (q && q.state === p.state && q.stateT >= p.stateT) o.stateT = l(p.stateT, q.stateT);
+    if (p.act && q?.act && q.act.kind === p.act.kind && q.act.t >= p.act.t) o.act = { ...p.act, t: l(p.act.t, q.act.t) };
+    return o;
+  }) };
 }
 
 /** Plays a clip back in slow motion and says where the camera is (both axes, the ball in the middle). */
@@ -70,7 +82,8 @@ export class ReplayPlayer {
   frame(): Snap {
     const t0 = this.clip[0].rt + this.t * this.speed;
     let i = 0; while (i < this.clip.length - 1 && this.clip[i + 1].rt <= t0) i++;
-    return this.clip[i];
+    const a = this.clip[i], b = this.clip[i + 1];
+    return b && t0 > a.rt ? entreFotos(a, b, Math.min(1, (t0 - a.rt) / Math.max(1e-6, b.rt - a.rt))) : a;
   }
   step(dt: number, W: number, H = 360): Snap {
     this.t += dt;

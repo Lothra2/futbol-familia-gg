@@ -30,8 +30,15 @@ html, body { margin: 0; height: 100%; background: #1c1230; overflow: hidden; ove
 
 #rotate { position: fixed; inset: 0; background: #2A1B3D; color: #fff; display: none; align-items: center; justify-content: center; text-align: center; font-size: 28px; z-index: 60; padding: 24px; }
 #rotate.on { display: flex; }
-#loading { position: fixed; inset: 0; background: #2A1B3D; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; color: #fff; font-size: 24px; z-index: 70; }
-#loading .bar { width: min(60vw, 320px); height: 18px; border: 4px solid #fff; border-radius: 10px; overflow: hidden; } #loading .bar i { display: block; height: 100%; background: #FFD447; width: 0; }
+/* (the picture of ui/gira.ts covers the words: they are for whoever has it read aloud) */
+#rotate .gcv { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); image-rendering: pixelated; }
+/* the first thing there is to see, before any script: the dark of the opening (ui/apertura.ts) and its ball, bouncing on the tip of the bar. bola.png is the ball of the game
+   (view/ballart.ts) painted 24 times: two bounces, one turn */
+#loading { position: fixed; inset: 0; z-index: 70; background: #07060f; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; padding-top: 70px; color: #fff; font: 400 14px/1 'NES', monospace; letter-spacing: 2px; }
+#loading .via { position: relative; width: min(64vw, 360px); height: 14px; background: #14182f; box-shadow: 0 -4px 0 #fff, 0 4px 0 #fff, -4px 0 0 #fff, 4px 0 0 #fff; }
+#loadbar { position: absolute; left: 0; top: 0; bottom: 0; width: 0; transition: width .3s linear; background: repeating-linear-gradient(90deg, rgba(255,255,255,.14) 0 20px, transparent 20px 40px), linear-gradient(#8be06a 0 4px, #3a9144 4px 10px, #1f6638 10px); }
+#loadbar b { position: absolute; right: -40px; bottom: calc(100% + 4px); width: 80px; height: 120px; background: url('./bola.png') 0 0 / 2400% 100%; image-rendering: pixelated; animation: bota 1.8s steps(24) infinite; }
+@keyframes bota { to { background-position-x: 104.348%; } }   /* (24 steps of one picture: 100% is the last one) */
 
 /* ---------- touch controls (see GAME_DESIGN section 4) ---------- */
 #touch { display: none; z-index: 20; touch-action: none; }
@@ -72,16 +79,11 @@ html, body { margin: 0; height: 100%; background: #1c1230; overflow: hidden; ove
 /* ---------- full screen help (iPhone has no full screen button) ---------- */
 .fs-btn { margin-top: 10px; background: rgba(255,244,222,.9); }
 body.is-full .fs-btn { display: none !important; }
-#fs-help { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; background: rgba(28,18,48,.82); padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); touch-action: manipulation; }
-.fs-card { background: var(--panel); border: 4px solid var(--ink); border-radius: 20px; box-shadow: 0 6px 0 var(--ink); padding: 14px 22px; max-width: min(92vw, 560px); max-height: 94vh; overflow: auto; text-align: left; }
-.fs-card h2 { margin: 0 0 6px; text-align: center; font-size: 26px; }
-.fs-card p { margin: 6px 0; font-size: 17px; } .fs-card ol { margin: 6px 0; padding-left: 24px; font-size: 17px; line-height: 1.35; }
-.fs-card .fs-note { text-align: center; font-size: 15px; } .fs-card .btn { display: block; margin: 8px auto 0; }
 
 /* ---------- HUD of the match ---------- */
 #hud { position: fixed; inset: 0; pointer-events: none; }
 #hud.hidden { display: none; }
-#hud.cinema .sb, #hud.cinema .clock, #hud.cinema .star, #hud.cinema .hint { opacity: 0; transition: opacity .1s; }
+#hud.cinema .sb, #hud.cinema .clock, #hud.cinema .star, #hud.cinema .racha, #hud.cinema .hint { opacity: 0; transition: opacity .1s; }
 #hud > * { pointer-events: none; }
 .sb { position: absolute; top: max(6px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: stretch; gap: 0; background: rgba(42,27,61,.88); border: 3px solid var(--ink); border-radius: 12px; color: #fff; overflow: hidden; box-shadow: 0 3px 0 rgba(0,0,0,.25); }
 .sb .team { display: flex; align-items: center; padding: 2px 10px; font-size: clamp(12px, 2.4vh, 16px); font-weight: 700; min-width: 70px; justify-content: center; }
@@ -98,6 +100,12 @@ body.is-full .fs-btn { display: none !important; }
 .nes .nb.c { gap: 8px; padding: 2px 6px; } .nes canvas { width: clamp(72px, 11vw, 120px); height: auto; image-rendering: pixelated; display: block; }
 .nes #nclock { font-size: clamp(14px, 3vh, 20px); min-width: 44px; text-align: center; }
 #hud.cinema .nes { opacity: 0; }
+/* the penalties (ui/penales.ts) have their own scoreboard, and only one button does anything */
+.pcv { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); image-rendering: pixelated; z-index: 10; pointer-events: none; }
+#hud.penales .sb, #hud.penales .clock, #hud.penales .star, #hud.penales .racha, #hud.penales .nes { display: none; }
+#touch.penales .tbtn:not(.shoot) { display: none; }
+#touch.mira > * { visibility: hidden; }
+#hud.franja .sb, #hud.franja .clock, #hud.franja .star, #hud.franja .racha, #hud.franja .nes { opacity: 0; transition: opacity .06s; }
 @media (pointer: coarse) {
   .nes { top: calc(max(6px, env(safe-area-inset-top)) + clamp(52px, 11vh, 70px)); bottom: auto; left: 50%; right: auto; transform: translateX(-50%); background: transparent; border: 0; padding: 0; }
   .nes .nb.l, .nes .nb.r, .nes #nclock { display: none; } .nes .nb.c { border: 0; padding: 0; opacity: .85; }
@@ -114,8 +122,8 @@ body.is-full .fs-btn { display: none !important; }
 .banner.show { opacity: 1; transform: translate(-50%, 0); }
 .hint { position: absolute; top: 46%; left: 50%; transform: translateX(-50%); opacity: 0; transition: .15s; font-size: clamp(16px, 3.4vh, 22px); font-weight: 700; color: var(--ink); background: #FFF4DE; border: 3px solid var(--ink); border-radius: 12px; padding: 2px 14px; }
 .hint.show { opacity: 1; }
-.flash { position: absolute; inset: 0; background: #fff; opacity: 0; transition: opacity .15s; }
-.flash.on { opacity: .85; transition: none; }
+.flash { position: absolute; inset: 0; background: #fff; opacity: 0; transition: opacity .22s ease-out; }
+.flash.on { opacity: .6; transition: none; }
 .big-score { display: flex; align-items: center; justify-content: center; gap: 14px; font-size: clamp(18px, 4vh, 26px); margin: 4px 0; }
 .big-score b { font-size: clamp(34px, 9vh, 60px); line-height: 1; }
 .msg { font-size: clamp(18px, 3.4vh, 26px) !important; font-weight: 700; color: #c4408b; }
@@ -123,188 +131,43 @@ body.is-full .fs-btn { display: none !important; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin: 2px 0 6px; }
 .chip-o { font-family: inherit; font-size: clamp(14px, 3vh, 18px); font-weight: 700; padding: 4px 12px; min-height: 40px; border: 3px solid var(--ink); border-radius: 10px; background: #fff; cursor: pointer; touch-action: manipulation; color: var(--ink); }
 .chip-o.sel { background: var(--ok); }
-.menu-panel h2 { margin: 0; font-size: clamp(22px, 5vh, 34px); } .menu-panel small { display: block; color: #6a5a80; margin-bottom: 4px; font-size: clamp(12px, 2.4vh, 16px); }
-.menu-panel .lbl { font-weight: 700; font-size: clamp(13px, 2.6vh, 17px); margin-top: 4px; }
-.menu-panel .btn { min-height: 52px; font-size: clamp(18px, 3.4vh, 24px); padding: 6px 20px; }
-
-/* the squad row: five short chips in half a column */
-.chips.sq { gap: 3px; } .chips.sq .chip-o { padding: 2px 5px; font-size: 13px; min-height: 34px; }
-/* the test menu: one column on tall screens, two on a phone held sideways so the play button is always in view */
-.mgrid { display: block; }
-.mgrid .grp { margin: 2px 0; }
-@media (max-height: 560px) {
-  .menu-panel { padding: 8px 16px; max-width: min(96vw, 640px); }
-  .menu-panel h2 { font-size: 22px; } .menu-panel small { display: none; }
-  .mgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
-  .menu-panel .lbl { margin-top: 2px; font-size: 14px; }
-  .chips { margin: 0 0 2px; gap: 5px; } .chip-o { min-height: 36px; font-size: 15px; padding: 2px 10px; }
-  .menu-panel .row { margin-top: 4px; } .menu-panel .btn { min-height: 44px; font-size: 19px; padding: 2px 16px; }
-  .menu-panel { padding: 6px 14px; } .menu-panel h2 { font-size: 20px; }
-}
-
-/* ---------- menus v2: title, main menu, quick match, Cup, showcase, settings (over the live stadium of the Menu scene) ---------- */
+/* ---------- the title and the main menu (the screens inside are in menus.css). What is alive behind them is drawn by ui/escena.ts ---------- */
 .menu2 { flex-direction: column; justify-content: flex-start; align-items: stretch; gap: 10px; color: #fff; }
-.menu2:not(.m-title):not(.m-main) { background: rgba(20, 12, 36, .78); }
-.m-main { background: linear-gradient(90deg, rgba(20,10,40,.86) 0, rgba(20,10,40,.62) 34%, rgba(20,10,40,0) 66%); flex-direction: row; justify-content: flex-start; align-items: center; }
-.m-title { justify-content: center; align-items: center; background: radial-gradient(ellipse at center, rgba(20,10,40,.15) 0, rgba(20,10,40,.7) 100%); cursor: pointer; }
-.logo { text-align: center; line-height: 1; margin-top: -4vh; position: relative; }
-.logo .l1, .logo .l2 { display: flex; justify-content: center; font-weight: 700; letter-spacing: .04em; }
-.logo .l1 { font-size: clamp(54px, 17vh, 150px); }
-.logo .l2 { font-size: clamp(34px, 10vh, 92px); margin-top: .02em; }
-.logo span { display: inline-block; animation: bob 1.5s ease-in-out infinite; background: linear-gradient(180deg, #fff6b0 0%, #FFD447 45%, #ff9a2e 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
-  filter: drop-shadow(0 4px 0 #2A1B3D) drop-shadow(3px 0 0 #2A1B3D) drop-shadow(-3px 0 0 #2A1B3D) drop-shadow(0 -3px 0 #2A1B3D); }
-.logo .l2 span { background-image: linear-gradient(180deg, #ffffff 0%, #7BE3FF 50%, #3FB6F2 100%); }
+.m-main { flex-direction: row; justify-content: flex-start; align-items: center; }
+.m-title { justify-content: center; align-items: center; cursor: pointer; }
 @keyframes bob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-.1em) } }
-.ball-spin { position: absolute; right: -4%; top: -22%; width: clamp(40px, 11vh, 90px); animation: spin 3s linear infinite; filter: drop-shadow(0 4px 0 rgba(0,0,0,.35)); }
-.ball-spin svg, .ic svg { display: block; width: 100%; height: 100%; }
 @keyframes spin { to { transform: rotate(360deg) } }
-.tap { position: absolute; bottom: 14vh; left: 0; right: 0; text-align: center; font-size: clamp(22px, 5vh, 40px); font-weight: 700; color: #fff; text-shadow: 0 3px 0 #2A1B3D, 2px 0 0 #2A1B3D, -2px 0 0 #2A1B3D; animation: blink 1.1s steps(2, jump-none) infinite; outline: none; }
-@keyframes blink { 0% { opacity: 1 } 100% { opacity: .25 } }
-.ver { position: absolute; bottom: max(8px, env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-size: clamp(11px, 2.2vh, 15px); color: #d8caf0; }
-
-.side { display: flex; flex-direction: column; gap: clamp(6px, 1.6vh, 12px); width: min(420px, 48vw); padding: 0 0 0 clamp(8px, 3vw, 40px); }
-.mini-logo { display: flex; flex-direction: column; line-height: .95; margin-bottom: 2px; }
-.mini-logo b { font-size: clamp(26px, 7vh, 56px); color: #FFD447; text-shadow: 0 4px 0 #2A1B3D, 3px 0 0 #2A1B3D, -3px 0 0 #2A1B3D, 0 -3px 0 #2A1B3D; letter-spacing: .04em; }
-.mini-logo span { font-size: clamp(16px, 4vh, 30px); font-weight: 700; color: #7BE3FF; text-shadow: 0 3px 0 #2A1B3D, 2px 0 0 #2A1B3D, -2px 0 0 #2A1B3D; }
-.mbtn { display: flex; align-items: center; gap: 14px; text-align: left; font-family: inherit; color: var(--ink); background: var(--btn); border: 4px solid var(--ink); border-radius: 16px; padding: 4px 16px 4px 12px; min-height: clamp(48px, 10.2vh, 78px);
-  box-shadow: 0 5px 0 var(--bd, #E0A82E), 0 5px 0 4px var(--ink); cursor: pointer; transition: transform .08s; outline: none; touch-action: manipulation; }
-.mbtn .ic { width: clamp(28px, 6vh, 44px); height: clamp(28px, 6vh, 44px); flex: none; }
-.mbtn .tx { display: flex; flex-direction: column; line-height: 1.05; }
-.mbtn b { font-size: clamp(18px, 3.8vh, 28px); } .mbtn em { font-style: normal; font-size: clamp(11px, 2.2vh, 15px); opacity: .75; }
-.mbtn:hover, .mbtn:focus-visible { transform: translateX(10px); filter: brightness(1.08); } .mbtn:focus-visible { outline: 4px solid #fff; outline-offset: 2px; }
-.mbtn:active { transform: translateX(10px) translateY(3px); }
-.mbtn.green { background: #5DDB43; --bd: #33A33A; } .mbtn.gold { background: #FFD447; --bd: #E0A82E; } .mbtn.pink { background: #FF9AD0; --bd: #D8559A; } .mbtn.blue { background: #7BE3FF; --bd: #3FA8D0; } .mbtn.gray { background: #D8D2E8; --bd: #A39BBC; }
-.fam { position: absolute; left: 0; right: 0; bottom: max(6px, env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: clamp(6px, 2vw, 20px); pointer-events: none; }
-.fchip { display: flex; flex-direction: column; align-items: center; background: rgba(20,10,40,.7); border: 3px solid var(--ink); border-radius: 12px; padding: 0 8px 2px; font-size: 12px; font-weight: 700; color: #fff; }
-.fchip .av { margin-bottom: -6px; }
-.corner { position: absolute; top: max(8px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); }
+@keyframes blink { 0%, 50% { opacity: 1 } 51%, 100% { opacity: 0 } }
+.side { display: flex; flex-direction: column; }
+.mbtn { display: flex; align-items: center; gap: 14px; text-align: left; font-family: inherit; cursor: pointer; outline: none; touch-action: manipulation; width: 100%; }
+.mbtn .tx { display: flex; flex-direction: column; line-height: 1.05; } .mbtn em { font-style: normal; }
+.corner { position: absolute; top: max(8px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); display: flex; flex-direction: column; align-items: flex-end; }
+.cbtns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .av { display: block; background-repeat: no-repeat; image-rendering: pixelated; flex: none; }
 
-.mhead { display: flex; align-items: center; gap: 12px; margin-bottom: 2px; }
-.mhead h2 { margin: 0; font-size: clamp(24px, 5.4vh, 40px); text-shadow: 0 3px 0 #2A1B3D; } .mhead small { color: #d8caf0; font-size: clamp(12px, 2.4vh, 17px); }
-.btn.back { min-height: 48px; width: 56px; padding: 0; flex: none; } .btn.back svg { width: 24px; height: 24px; display: block; margin: auto; }
-.menu2 .lbl { font-weight: 700; font-size: clamp(14px, 2.8vh, 19px); margin: 6px 0 2px; color: var(--ink); } .menu2 .lbl small { font-weight: 400; color: #6a5a80; margin-left: 6px; font-size: .78em; }
-.menu2 .chips { justify-content: flex-start; } .menu2 .note { color: var(--ink); margin: 6px 0; font-size: clamp(14px, 2.8vh, 18px); }
-.qgrid, .sgrid, .vgrid { display: grid; grid-template-columns: 1.45fr 1fr; gap: 14px; align-items: start; overflow: auto; padding-bottom: 8px; }
-.sgrid { grid-template-columns: 1fr 1fr; } .vgrid { grid-template-columns: 1.3fr 1fr; }
-.qcol, .vleft, .vright { background: var(--panel); color: var(--ink); border: 4px solid var(--ink); border-radius: 16px; box-shadow: 0 5px 0 var(--ink); padding: 8px 12px 10px; }
-.qcol.opts .go { width: 100%; margin-top: 10px; } .qcol .grp { margin-bottom: 2px; }
-.cards { display: flex; flex-wrap: wrap; gap: 8px; }
-.card { display: flex; flex-direction: column; align-items: center; font-family: inherit; color: var(--ink); background: #fff; border: 3px solid var(--ink); border-radius: 12px; padding: 4px 6px 4px; min-width: 70px; cursor: pointer; line-height: 1.05; touch-action: manipulation; box-shadow: 0 3px 0 #b9b0cc; }
-.card b { font-size: clamp(13px, 2.6vh, 17px); } .card em { font-style: normal; font-size: clamp(10px, 2vh, 13px); color: #6a5a80; }
-.card.sel { background: #e9ffe0; border-color: #2f9a3a; box-shadow: 0 3px 0 #2f9a3a; } .card.rest { opacity: .6; filter: grayscale(.5); } .card.thor { cursor: default; background: #e6f6ff; }
-.card.k { border-color: var(--kc); } .card.k.sel { background: #fff7d8; box-shadow: 0 3px 0 var(--kc), 0 0 0 3px var(--ink); } .card.locked { opacity: .45; }
-.card:focus-visible, .chip-o:focus-visible, .btn:focus-visible { outline: 4px solid #3FB6F2; outline-offset: 2px; }
-.path { display: flex; align-items: center; gap: 0; background: var(--panel); color: var(--ink); border: 4px solid var(--ink); border-radius: 16px; padding: 10px; box-shadow: 0 5px 0 var(--ink); }
-.st { display: flex; flex-direction: column; align-items: center; position: relative; padding: 6px 8px; border-radius: 12px; border: 3px solid transparent; min-width: 84px; opacity: .6; }
-.st.cur { opacity: 1; border-color: var(--kc); background: #fff7d8; animation: bob 1.2s ease-in-out infinite; } .st.done { opacity: 1; }
-.st .num { position: absolute; top: -8px; left: -4px; width: 24px; height: 24px; border-radius: 50%; background: var(--kc); color: #fff; border: 3px solid var(--ink); font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center; }
-.st b { font-size: clamp(13px, 2.6vh, 17px); } .st em { font-style: normal; font-size: clamp(10px, 2vh, 13px); color: #6a5a80; } .st .tr { width: 24px; height: 24px; margin-top: 2px; }
-.road { flex: 1; height: 0; border-top: 6px dotted #2A1B3D; min-width: 14px; }
-.cupfoot { background: var(--panel); color: var(--ink); border: 4px solid var(--ink); border-radius: 16px; padding: 4px 12px 10px; box-shadow: 0 5px 0 var(--ink); overflow: auto; }
-.vc { display: flex; gap: 10px; align-items: center; padding: 4px 0; border-bottom: 2px dashed #d8caf0; } .vc:last-child { border: 0; }
-.vt { flex: 1; } .vt b { font-size: clamp(15px, 3vh, 20px); } .lv { background: #FFD447; border: 2px solid var(--ink); border-radius: 8px; padding: 0 6px; font-size: .8em; }
-.vt small { display: block; color: #6a5a80; font-size: clamp(11px, 2.2vh, 14px); } .xp { height: 10px; border: 2px solid var(--ink); border-radius: 6px; background: #fff; overflow: hidden; margin: 2px 0; } .xp i { display: block; height: 100%; background: linear-gradient(90deg, #5DDB43, #b6f06a); }
-.chip-o.off { opacity: .4; } .chip-o.danger { background: #ffb4b4; }
-.tros { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .tro { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border: 3px solid #b9b0cc; border-radius: 10px; opacity: .55; font-size: clamp(11px, 2.2vh, 14px); } .tro.got { opacity: 1; border-color: var(--kc); background: #fff7d8; } .tro svg { width: 26px; height: 26px; flex: none; }
-.bigcup { display: flex; align-items: center; gap: 10px; margin: 8px 0; font-size: clamp(16px, 3.2vh, 22px); } .bigcup svg { width: 40px; height: 40px; }
-.recs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; font-size: clamp(11px, 2.2vh, 14px); } .recs b { display: block; font-size: clamp(20px, 4vh, 28px); }
-.prizes { display: flex; flex-direction: column; font-size: clamp(11px, 2.2vh, 14px); gap: 2px; }
-input[type=range] { width: 100%; height: 28px; accent-color: #5DDB43; }
-@media (max-width: 760px), (max-height: 520px) {
-  .qgrid, .sgrid, .vgrid { gap: 8px; } .qcol, .vleft, .vright { padding: 4px 8px 6px; border-width: 3px; }
-  .card { min-width: 52px; padding: 2px 3px; } .cards { gap: 4px; } .menu2 { gap: 4px; padding-top: 6px; }
-  .menu2 .lbl { margin: 2px 0 0; } .btn.back { min-height: 40px; width: 46px; } .mhead h2 { font-size: 22px; } .mhead small { display: none; }
-  .st { min-width: 58px; padding: 2px 3px; } .mbtn { padding: 2px 12px 2px 8px; }
+/* ---------- the end of a match (ui/final.ts): the picture fills the window, and over its foot what each of the family won and the buttons ---------- */
+#ui .screen.fin { padding: 0; background: none; flex-direction: column; align-items: stretch; justify-content: flex-end; overflow: hidden; }
+.finpie { position: relative; z-index: 2; display: flex; flex-direction: column; gap: clamp(5px, 1.3vh, 12px); padding: 0 max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); font-family: 'NES', monospace; color: #fff; letter-spacing: .02em; opacity: 0; transform: translateY(24px); transition: opacity .2s steps(4), transform .2s steps(4); pointer-events: none; }
+.fin.listo .finpie { opacity: 1; transform: none; pointer-events: auto; }
+.finx { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; font-size: clamp(8px, 1.6vh, 13px); line-height: 1.5; }
+.rec, .dbox { background: #ffd447; color: #1a1230; border: 2px solid #1a1230; box-shadow: 0 0 0 2px #fff; padding: 3px 10px; } .dbox { background: rgba(24, 34, 96, .95); color: #fff; } .dbox b { color: #ffd447; font-weight: 400; } .dbox small { color: #b0c4f0; font-size: 1em; } .dbox .corto { display: none; }
+@media (max-height: 470px) { .dbox .largo, .dbox small { display: none; } .dbox .corto { display: inline; } .xt.lvup .xl { display: none; } }
+.xgrid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(5px, .8vw, 12px); text-align: left; }
+.xt { display: flex; align-items: center; gap: clamp(3px, .5vw, 8px); min-width: 0; background: rgba(24, 34, 96, .95); border: 2px solid #fff; box-shadow: 0 0 0 2px #1a1230; padding: 4px clamp(4px, .6vw, 10px) 4px 0; font-size: clamp(7px, min(1.75vh, 1.05vw), 15px); overflow: hidden; }
+.xt .av { margin: -9px 0 -6px -1px; } .xt .xi { flex: 1; min-width: 0; line-height: 1.2; } .xt b { font-weight: 400; } .xt .xn { display: flex; align-items: center; gap: clamp(3px, .5vw, 8px); margin: clamp(3px, .6vh, 6px) 0; white-space: nowrap; } .xt .lv { background: #ffd447; color: #1a1230; border: 0; border-radius: 0; padding: 2px 3px 1px; font-size: 1em; }
+.xt .xl { display: flex; align-items: center; gap: 4px; } .xt u { text-decoration: none; color: #8fb4ff; } .xt .xp { flex: 1;  height: clamp(6px, 1.4vh, 11px); border: 2px solid #1a1230; border-radius: 0; box-shadow: 0 0 0 1px #8aa0d8; background: #0c1238; overflow: hidden; margin: 0 1px 1px; } .xt .xp i { display: block; height: 100%; background: linear-gradient(#c8ff8a 0 35%, #5ddb43 35% 75%, #2f9a3a 75%); transition: width 1s steps(20, end); }
+.xt em { font-style: normal; color: #a6f08a; } .xt .up { color: #ffd447; } .xt small { display: block; color: #fff; font-size: 1em; line-height: 1.3; margin-top: 3px; }
+.xt.lvup { background: #7a2f8a; border-color: #ffd447; animation: salta 1s steps(6) infinite; } @keyframes salta { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-6px); } }
+@media (max-width: 760px) { .xt .av { margin-left: -7px; margin-right: -7px; } }
+@media (min-height: 600px) { .xt .av { margin: -30px -12px -26px -14px; } }
+.finpie .row { margin: 0; gap: clamp(8px, 1.6vw, 20px); flex-wrap: nowrap; } #ui.nesui .finpie .btn { min-width: min(40vw, clamp(200px, 26vw, 360px)); }
+/* (a phone inside another page, with a bar over it: the medal and the challenges go at the sides of the buttons, and the team keeps its room) */
+@media (max-height: 340px) {
+  .finpie { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px 12px; } .finx { display: contents; } .xgrid { grid-area: 1 / 1 / 2 / 4; } .finpie .row { grid-area: 2 / 2; }
+  .rec { grid-area: 2 / 1; justify-self: end; } .dbox { grid-area: 2 / 3; justify-self: start; } #ui.nesui .finpie .btn { min-width: 170px; }
+  .xt { padding-top: 2px; padding-bottom: 2px; } .xt .xn { margin: 1px 0 2px; }
 }
-.menu2 .qgrid, .menu2 .sgrid, .menu2 .vgrid, .menu2 .path, .menu2 .cupfoot { flex: 0 1 auto; min-height: 0; }
-.m-quick .qgrid, .m-training .qgrid, .m-cup .cupfoot, .m-vitrina .vgrid, .m-settings .sgrid { flex: 1 1 auto; overflow: auto; }
-.mfoot { flex: none; display: flex; justify-content: center; padding: 2px 0 4px; } .mfoot .go { width: min(100%, 460px); }
-.opts .grp { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; } .opts .grp .lbl { margin: 0; min-width: 96px; } .opts .grp .chips { margin: 2px 0; }
-.vleft { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; align-content: start; }
-@media (max-width: 640px) { .vleft { grid-template-columns: 1fr; } }
-@media (max-height: 460px) { .fam { display: none; } .m-title .logo { margin-top: -6vh; } }
-.m-title .logo { margin-top: -16vh; }
-@media (max-height: 470px) {
-  .menu2 .chip-o { min-height: 28px; font-size: 13px; padding: 0 8px; } .menu2 .chips { gap: 4px; margin: 1px 0; }
-  .menu2 .lbl { font-size: 13px; } .opts .grp .lbl { min-width: 78px; } .menu2 .btn { min-height: 40px; font-size: 18px; }
-  .mfoot .go { min-height: 40px; width: min(100%, 360px); } .card b { font-size: 11px; } .card em { font-size: 9px; }
-  .card { min-width: 0; padding: 1px 3px; border-width: 2px; } .cards { gap: 3px; } .menu2 .note { font-size: 13px; }
-  .qgrid, .sgrid, .vgrid { grid-template-columns: 1.5fr 1fr; } .tro { padding: 2px 6px; } .vc { padding: 2px 0; }
-  .mbtn { min-height: 44px; } .mbtn b { font-size: 18px; } .mini-logo b { font-size: 26px; } .mini-logo span { font-size: 15px; }
-  .path { padding: 4px; } .cupfoot { padding: 2px 8px 6px; } .st { padding: 2px; min-width: 56px; }
-}
-@media (max-height: 470px) { .cards { flex-wrap: nowrap; } .card { flex: 1 1 0; max-width: 78px; } .vt .chips { flex-wrap: nowrap; } .vt .chip-o { padding: 0 4px; font-size: 11px; } }
-
-/* ---------- result, Cup ceremony and credits ---------- */
-.rpanel { position: relative; max-width: min(96vw, 760px); } .rpanel h2 { margin: 0; font-size: clamp(22px, 5vh, 36px); }
-.rpanel .pens { font-weight: 700; color: #6a5a80; font-size: clamp(14px, 2.8vh, 18px); } .rpanel .mvp { margin: 2px 0; font-size: clamp(14px, 2.8vh, 18px); } .rpanel .msg { margin: 2px 0; }
-.rec { color: #c4408b; font-weight: 700; font-size: clamp(13px, 2.6vh, 17px); }
-.xgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; margin: 6px 0; text-align: left; }
-.xt { display: flex; align-items: center; gap: 6px; background: #fff; border: 3px solid var(--ink); border-radius: 12px; padding: 2px 8px 2px 2px; } .xt.lvup { background: #fff7d8; border-color: #E0A82E; animation: bob 1s ease-in-out infinite; }
-.xt .xi { flex: 1; line-height: 1.05; font-size: clamp(11px, 2.2vh, 14px); } .xt b { margin-right: 6px; } .xt .xp i { transition: width 1.2s cubic-bezier(.2,.8,.2,1); } .xt em { font-style: normal; color: #2f9a3a; font-weight: 700; }
-.xt .up { color: #c4408b; font-weight: 700; } .xt .up small { display: block; color: #6a5a80; font-weight: 400; }
-.rpanel .row .btn { min-width: min(40vw, 240px); }
-.champion .rpanel { background: linear-gradient(180deg, #fff7d8, #FFF4DE); border-color: #E0A82E; overflow: hidden; }
-.bigtrophy { width: clamp(52px, 14vh, 100px); margin: 0 auto; animation: bob 1s ease-in-out infinite; filter: drop-shadow(0 4px 0 rgba(0,0,0,.25)); } .bigtrophy svg { display: block; width: 100%; }
-.confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; } .confetti i { position: absolute; top: -12px; width: 8px; height: 12px; animation: fall 2.6s linear infinite; }
-@keyframes fall { to { transform: translateY(110vh) rotate(540deg); } }
-.credits { flex-direction: column; gap: 10px; background: rgba(10, 5, 24, .92) !important; }
-.roll { height: min(78vh, 520px); overflow: hidden; width: min(92vw, 560px); mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent); -webkit-mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent); }
-.rin { animation: roll 22s linear forwards; padding-top: 70vh; text-align: center; } .cr { margin: 0 0 clamp(18px, 4vh, 36px); } .cr b { display: block; font-size: clamp(22px, 5vh, 36px); color: #FFD447; text-shadow: 0 3px 0 #2A1B3D; } .cr span { display: block; font-size: clamp(14px, 3vh, 20px); color: #fff; margin-top: 4px; }
-@keyframes roll { to { transform: translateY(-100%); } }
-
 /* ---------- practice with Thor ---------- */
-#training { position: fixed; left: max(10px, env(safe-area-inset-left)); top: calc(max(8px, env(safe-area-inset-top)) + 22px); width: min(320px, 44vw); background: rgba(42,27,61,.88); border: 3px solid var(--ink); border-radius: 12px; color: #fff; padding: 4px 10px 6px; pointer-events: none; z-index: 25; }
-#training .tt { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; font-size: clamp(12px, 2.4vh, 16px); } #training .tt span { color: #FFD447; }
-#training .tbar { height: 8px; border: 2px solid #fff; border-radius: 6px; overflow: hidden; margin: 3px 0; } #training .tbar i { display: block; height: 100%; width: 0; background: #5DDB43; transition: width .2s; }
-#training .th { font-size: clamp(11px, 2.1vh, 14px); color: #d8caf0; } #training.done { border-color: #FFD447; }
-
-/* ---------- daily challenges ---------- */
-.dcard { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 8px; margin-left: auto; font-family: inherit; color: var(--ink); background: #FFF4DE; border: 3px solid var(--ink); border-radius: 12px; padding: 4px 12px 5px; cursor: pointer; box-shadow: 0 4px 0 var(--ink); touch-action: manipulation; }
-.dcard b { font-size: clamp(12px, 2.4vh, 16px); } .dcard em { font-style: normal; font-size: 11px; color: #6a5a80; } .dcard:hover, .dcard:focus-visible { transform: translateY(-2px); outline: none; }
-.dcard .dots { display: flex; gap: 6px; } .dcard .dots i { width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--ink); background: #fff; } .dcard .dots i.on { background: #FFD447; box-shadow: 0 0 0 2px #fff7b0 inset; }
-.dcard.all { background: #fff3a8; animation: bob 1.2s ease-in-out infinite; }
-.corner { display: flex; flex-direction: column; align-items: flex-end; }
-.dwrap { overflow: auto; flex: 1 1 auto; } .dr { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 2px dashed #d8caf0; } .dr:last-of-type { border: 0; }
-.dr .ck { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--ink); background: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; }
-.dr.done .ck { background: #FFD447; } .dr .dt { flex: 1; } .dr .dt b { font-size: clamp(15px, 3vh, 20px); } .dr em { font-style: normal; font-weight: 700; color: #6a5a80; }
-.streak { text-align: center; font-weight: 700; margin-top: 4px; } .menu2 .note b { color: #c4408b; }
-.dbox { background: #fff3a8; border: 3px solid #E0A82E; border-radius: 12px; padding: 4px 10px; margin: 6px 0; font-size: clamp(12px, 2.4vh, 15px); } .dbox span { display: block; color: #c4408b; font-weight: 700; } .dbox small { display: block; color: #6a5a80; }
-
-/* ---------- guide of controls ---------- */
-.gpanel, .cpanel { max-width: min(96vw, 760px); } .gpanel h2 { margin: 0 0 4px; }
-.gtabs { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 4px 0; } .gtabs .chip-o { font-size: clamp(14px, 2.8vh, 18px); }
-.gwrap { overflow: auto; flex: 1 1 auto; } .gwrap .qcol { text-align: center; }
-.gbody { margin-top: 6px; } .gnote { margin: 4px 0 0; font-size: clamp(12px, 2.4vh, 15px); color: #6a5a80; }
-.kcap { display: inline-flex; align-items: center; justify-content: center; min-width: clamp(34px, 6vh, 46px); height: clamp(34px, 6vh, 46px); padding: 0 8px; background: var(--kc, #e6dcf5); color: var(--ink); font-family: inherit; font-weight: 700; font-size: clamp(16px, 3.2vh, 22px); border: 3px solid var(--ink); border-bottom-width: 6px; border-radius: 9px; }
-.kcap.sm { min-width: 0; height: auto; font-size: clamp(11px, 2.2vh, 14px); padding: 0 7px; border-bottom-width: 4px; margin-right: 3px; }
-.boards { display: flex; justify-content: center; gap: clamp(8px, 2vw, 24px); flex-wrap: wrap; } .boards.two > div { flex: 1 1 260px; } .boards h4 { margin: 2px 0 4px; font-size: clamp(14px, 2.8vh, 18px); }
-.board { display: flex; justify-content: center; align-items: flex-start; gap: clamp(10px, 3vw, 30px); flex-wrap: wrap; }
-.bm, .kc { display: flex; flex-direction: column; align-items: center; gap: 2px; transition: opacity .2s; } .bm small, .kc small { font-size: clamp(11px, 2.2vh, 14px); font-weight: 700; } .bm em { font-style: normal; font-size: 11px; color: #6a5a80; }
-.pad { display: grid; grid-template-columns: repeat(3, auto); gap: 3px; justify-items: center; } .pad i { display: block; }
-.ba { display: flex; gap: clamp(4px, 1.4vw, 10px); flex-wrap: wrap; justify-content: center; }
-.faded { opacity: .22; }
-.extras { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; margin-top: 10px; font-size: clamp(12px, 2.4vh, 15px); color: var(--ink); }
-.phone { width: min(100%, 520px); height: auto; display: block; margin: 4px auto; } .phone .lb { font: 700 14px 'Pixelify', sans-serif; paint-order: stroke; stroke: #2a1b3d; stroke-width: 3px; stroke-linejoin: round; } .phone .tb { transition: opacity .2s; }
-.tips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; text-align: left; margin-top: 4px; }
-.tip { display: flex; gap: 10px; align-items: flex-start; background: #fff; border: 3px solid var(--ink); border-radius: 12px; padding: 6px 10px; } .tip b { font-size: clamp(14px, 2.8vh, 18px); } .tip p { margin: 2px 0 0; font-size: clamp(12px, 2.4vh, 15px); line-height: 1.3; color: #4a3a60; }
-.tdot { flex: none; width: 14px; height: 14px; margin-top: 5px; border-radius: 50%; background: var(--kc); border: 3px solid var(--ink); }
-@media (max-width: 640px) { .tips { grid-template-columns: 1fr; } }
-.coach { z-index: 40; } .cpanel .cstep { font-weight: 700; color: #6a5a80; font-size: 14px; } .cpanel h2 { margin: 0; } .cpanel .ctext { margin: 4px 0; font-size: clamp(15px, 3vh, 20px); }
-.cpic { margin: 4px 0; } .cpic .phone { width: min(100%, 420px); } .cpic .extras { display: none; }
-.cbtns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-@media (max-height: 470px) { .cpic .phone { width: min(100%, 300px); } .cpanel .ctext { font-size: 14px; } .kcap { min-width: 30px; height: 30px; font-size: 14px; } .tip { padding: 3px 8px; } .tip p { font-size: 11px; } .phone { width: min(100%, 360px); } }
-@media (max-height: 470px) { #pause-menu .panel { padding: 8px 18px; } #pause-menu h2 { margin: 0 0 4px; font-size: 22px; } #pause-menu .col { gap: 6px; } #pause-menu .btn { min-height: 44px; font-size: 18px; padding: 2px 16px; box-shadow: 0 4px 0 var(--btn-dark), 0 4px 0 3px var(--ink); } #pause-menu .btn.primary { box-shadow: 0 4px 0 #33A33A, 0 4px 0 3px var(--ink); } }
-
-/* pixel art of trophies and posters in the DOM */
-.tpx { image-rendering: pixelated; height: 34px; width: auto; flex: none; } .tpx.big { height: 46px; } .tpx.lk { filter: brightness(0) opacity(.28); }
-.bigtrophy .tpx { height: clamp(52px, 14vh, 100px); } .bigtrophy.small .tpx { height: clamp(34px, 9vh, 60px); } .bigtrophy.small { animation: bob 1.4s ease-in-out infinite; }
-.rposter { display: none; image-rendering: pixelated; position: absolute; left: 1.5vw; bottom: 3vh; height: min(34vh, calc((100vw - 780px) / 2 - 1.5vw)); width: auto; pointer-events: none; filter: drop-shadow(0 4px 0 rgba(0,0,0,.28)); animation: bob 1.6s ease-in-out infinite; }
-@media (min-width: 1100px) and (min-height: 560px) { .rposter { display: block; } }
-.rpanel .mvp { display: flex; align-items: center; justify-content: center; gap: 8px; } .faceb { display: none; width: 80px; height: 80px; flex: none; image-rendering: pixelated; background-repeat: no-repeat; background-size: 320px 80px; }
-@media (min-height: 600px) { .faceb { display: inline-block; } }
-.cupfoot .how { color: #6a5a80; font-weight: 700; font-size: clamp(12px, 2.4vh, 15px); margin-top: 2px; }
 
 /* ---------- buttons that cover less of the game (iPhone): glass look, a ghost after a moment without touching, smaller on short screens ---------- */
 #touch[data-look="suave"] { --ga: .16; --gb: .42; }
@@ -326,128 +189,51 @@ input[type=range] { width: 100%; height: 28px; accent-color: #5DDB43; }
   #touch[data-look="suave"] .tslot.easy:not(.two) .tbtn.shoot, #touch[data-look="minimo"] .tslot.easy:not(.two) .tbtn.shoot { width: 88px; height: 88px; }
   #touch[data-look="suave"] .tslot.easy:not(.two) .tbtn.special, #touch[data-look="minimo"] .tslot.easy:not(.two) .tbtn.special { width: 66px; height: 66px; right: calc(34px + var(--sr)); bottom: calc(118px + var(--sb)); }
 }
-/* the Waiting Room: the formation on a little pitch, tap two players to swap them */
-.wroom { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
-.wroom .board { position: relative; flex: 0 0 auto; width: min(100%, clamp(220px, 42vw, 360px)); aspect-ratio: 1.2; background: repeating-linear-gradient(#5cbd4c 0 10%, #52ad44 10% 20%); border: 3px solid var(--ink); border-radius: 8px; overflow: hidden; }
-.wroom .board .hl { position: absolute; right: 3%; top: 0; bottom: 0; width: 2px; background: #fff; }
-.wroom .board .cc { position: absolute; right: calc(3% - 14%); top: 36%; width: 28%; aspect-ratio: 1; border: 2px solid #fff; border-radius: 50%; }
-.wroom .board .ar { position: absolute; left: 0; top: 18%; width: 21%; height: 64%; border: 2px solid #fff; border-left: 0; }
-.wroom .spot { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; background: none; border: 0; padding: 0; font-family: inherit; cursor: pointer; touch-action: manipulation; line-height: 1; }
-.wroom .spot .av { image-rendering: pixelated; filter: drop-shadow(0 2px 0 rgba(0,0,0,.35)); }
-.wroom .spot b { font-size: clamp(10px, 2vh, 13px); color: #fff; background: rgba(42,27,61,.85); padding: 1px 4px; border-radius: 4px; margin-top: -4px; }
-.wroom .spot em { font-style: normal; font-size: clamp(9px, 1.8vh, 11px); font-weight: 700; color: #ffd447; text-shadow: 0 1px 0 var(--ink); }
-.wroom .spot.sel .av { animation: pulse .35s infinite alternate; filter: drop-shadow(0 0 4px #ffd447) drop-shadow(0 0 2px #fff); }
-.wroom .spot.gk { cursor: default; }
-.wroom .wopts { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 160px; }
-.wroom .wopts .chip-o { min-height: 34px; padding: 2px 10px; }
-@media (max-height: 470px) { .wroom .board { width: min(100%, 230px); } .wroom .wopts .chip-o { min-height: 28px; font-size: 12px; } }
-/* the VS screen before a match */
-.vs { position: fixed; inset: 0; z-index: 60; display: grid; grid-template-columns: 1fr auto 1fr; grid-template-rows: 1fr auto auto auto 1fr; align-items: center; justify-items: center; background: radial-gradient(circle at 50% 55%, #3a2a6a 0, #120a2e 70%); color: #fff; font-weight: 700; overflow: hidden; animation: vsin .25s ease-out; }
-.vs.out { opacity: 0; transition: opacity .2s; }
-@keyframes vsin { from { opacity: 0; transform: scale(1.06); } to { opacity: 1; transform: none; } }
-.vs .vsky { grid-column: 1 / 4; grid-row: 1; align-self: start; width: 100%; height: 30%; position: relative; }
-.vs .plane { position: absolute; top: 30%; left: -60px; width: clamp(40px, 7vw, 70px); image-rendering: pixelated; animation: fly 2.4s linear forwards; }
-@keyframes fly { to { left: calc(100% + 60px); top: 10%; } }
-.vs .vside { grid-row: 3; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.vs .vside b { font-size: clamp(18px, 5vh, 34px); padding: 2px 14px; border: 3px solid #fff4de; border-radius: 10px; background: #5ddb43; color: var(--ink); }
-.vs .vside.r b { background: var(--kc); color: #fff; text-shadow: 0 2px 0 var(--ink); }
-.vs .vside.l { grid-column: 1; animation: inl .35s ease-out; } .vs .vside.r { grid-column: 3; animation: inr .35s ease-out; }
-@keyframes inl { from { transform: translateX(-60vw); } } @keyframes inr { from { transform: translateX(60vw); } }
-.vs .vrow { display: flex; gap: 2px; } .vs .vrow .av { image-rendering: pixelated; filter: drop-shadow(0 2px 0 rgba(0,0,0,.4)); }
-.vs .vmid { grid-column: 2; grid-row: 3; display: flex; flex-direction: column; align-items: center; }
-.vs .vmid span { font-size: clamp(48px, 16vh, 110px); color: #ffd447; text-shadow: 0 6px 0 #c4408b, 6px 0 0 var(--ink), -6px 0 0 var(--ink), 0 -6px 0 var(--ink); animation: vspop .5s cubic-bezier(.2,1.6,.4,1); }
-@keyframes vspop { from { transform: scale(3); opacity: 0; } }
-.vs .vmid em { font-style: normal; font-size: clamp(12px, 2.8vh, 18px); color: #bff3ff; }
-.vs .vstyle { grid-column: 1 / 4; grid-row: 4; margin-top: 10px; font-size: clamp(13px, 3vh, 20px); color: #fff4de; background: rgba(0,0,0,.35); padding: 4px 14px; border-radius: 10px; }
-.vs .vtap { grid-column: 1 / 4; grid-row: 5; align-self: end; margin-bottom: 14px; font-size: 13px; opacity: .7; }
+/* the buttons answer the match (input/llama.ts): Especial fills up with the star bar and turns gold, and the one that solves what is coming lights up under the thumb */
+.tbtn { isolation: isolate; } .tbtn.shoot { --luz: #ff7a6b; } .tbtn.jump { --luz: #ff9ad6; } .tbtn.special { --luz: #ffd447; }
+.tbtn.special::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: 50%; background: linear-gradient(to top, #ffd447 var(--lleno, 0%), transparent 0); opacity: .85; }
+#touch[data-look] .tbtn.listo:not(.held) { opacity: .9; border-color: rgba(42,27,61,.8); }
+#touch[data-look] .tbtn.pide:not(.held) { opacity: 1; background: var(--luz); border-color: var(--ink); box-shadow: 0 0 0 3px #fff, 0 0 16px 6px var(--luz); animation: pide .42s ease-in-out infinite alternate; }
+#touch[data-look] .tbtn.ya:not(.held) { --luz: #ffe45c; box-shadow: 0 0 0 4px #fff, 0 0 20px 9px #ffb02e; animation: pideya .13s ease-in-out infinite alternate; }
+@keyframes pide { from { transform: scale(1.02); } to { transform: scale(1.12); } } @keyframes pideya { from { transform: scale(1.12); } to { transform: scale(1.22); } }
+/* the presentation of a match (ui/vs.ts): one picture over the whole window; when its doors open the match is behind */
+.vs { position: fixed; inset: 0; z-index: 60; overflow: hidden; background: #0b0818; touch-action: manipulation; }
+.vs.abre { background: none; pointer-events: none; }
 
-/* ================= NES look (Nintendo World Cup): black screens, white NES letters, white dialog boxes and a ball as the cursor ================= */
-/* the menus of Nintendo World Cup: navy blue with white boxes (the title and the main menu stay black, as in the game) */
+/* ================= the look of Nintendo World Cup: NES letters, navy boxes with a white rim and a ball as the cursor ================= */
 #ui.nesui { --nesbg: #2c4a94; }
-#ui.nesui .menu2, #ui.nesui .screen.menu2 { font-family: 'NES', monospace; background: var(--nesbg) !important; color: #fff; letter-spacing: .02em; }
-#ui.nesui .menu2 * { font-family: 'NES', monospace; }
+#ui.nesui .menu2 { font-family: 'NES', monospace; background: #000; color: #fff; letter-spacing: .02em; } #ui.nesui :is(.m-title, .m-main) * { font-family: 'NES', monospace; }
 #ui.nesui .menu2 b, #ui.nesui .menu2 h2 { font-weight: 400; }
 /* title */
-#ui.nesui .m-title { background: #000 !important; overflow: hidden; }
-/* the land of a kingdom behind the title and the main menu: its sky, the landscape scrolling slowly, the grass in front */
-.tbg { position: absolute; inset: 0; overflow: hidden; z-index: 0; pointer-events: none; }
-.tland { position: absolute; left: 0; right: 0; bottom: 23vh; height: 44vh; background-repeat: repeat-x; background-position: left bottom; background-size: auto 100%; image-rendering: pixelated; animation: tscroll 70s linear infinite; }
-@keyframes tscroll { to { background-position-x: -244.87vh; } }
-.tgrass { position: absolute; left: 0; right: 0; bottom: 0; height: 24vh; background: repeating-linear-gradient(90deg, #5fbf5e 0 9vh, #52ad55 9vh 18vh); border-top: .9vh solid #f4fff2; box-shadow: 0 -.9vh 0 #2a6b3a, inset 0 -7vh 0 rgba(20, 60, 40, .25); }
-.tdim { position: absolute; inset: 0; background: rgba(16, 12, 44, .5); z-index: 0; pointer-events: none; }
-.tline { position: absolute; left: 0; right: 0; bottom: 8.5vh; display: flex; justify-content: center; align-items: flex-end; gap: clamp(2px, 1.6vw, 22px); z-index: 1; pointer-events: none; }
-.tsp { display: block; flex: none; image-rendering: pixelated; background-repeat: no-repeat; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .28)); }
-.tballc { position: absolute; left: 0; bottom: 0; image-rendering: pixelated; z-index: 2; pointer-events: none; }
-.m-title .nlogo, .m-title .tap, .m-title .ver, .m-main .side, .m-main .corner { position: relative; z-index: 3; }
-#ui.nesui .m-title .nlogo { margin-top: -34vh; }
-/* a dark rim round every letter of the title, so it reads over clouds and castles */
-#ui.nesui .m-title .nlogo .t1 { -webkit-text-stroke: .9vh #5a0c0c; paint-order: stroke fill; }
-#ui.nesui .m-title .nlogo .t2 { -webkit-text-stroke: .8vh #0c1f5c; paint-order: stroke fill; }
-#ui.nesui .m-title .nlogo .t3 { color: #fff; -webkit-text-stroke: .6vh #0c1f5c; paint-order: stroke fill; text-shadow: none; }
-#ui.nesui .m-title .tap { position: absolute; bottom: 41vh; color: #ffe45c; -webkit-text-stroke: .8vh #0c1f5c; paint-order: stroke fill; text-shadow: none; }
-#ui.nesui .m-title .ver { position: absolute; color: #fff; text-shadow: 1px 1px 0 #1c4a2a; }
-@media (prefers-reduced-motion: reduce) { .tland { animation: none; } }
-#ui.nesui .nlogo { display: flex; flex-direction: column; align-items: center; gap: clamp(6px, 2vh, 16px); margin-top: -10vh; }
-#ui.nesui .nlogo .t1 { font-size: clamp(34px, 11vh, 86px); color: #ffd447; text-shadow: 4px 4px 0 #e8423a, 8px 8px 0 #7a1010; }
-#ui.nesui .nlogo .t2 { font-size: clamp(20px, 6.5vh, 52px); color: #fff; text-shadow: 3px 3px 0 #2f6fe0, 6px 6px 0 #102a70; }
-#ui.nesui .nlogo .t3 { font-size: clamp(9px, 2.2vh, 14px); color: #7be3ff; margin-top: 6px; }
-#ui.nesui .nball { width: clamp(36px, 10vh, 72px); height: clamp(36px, 10vh, 72px); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Ccircle cx='6' cy='6' r='5.5' fill='%23fff' stroke='%23000'/%3E%3Cpath d='M4 3h2v2H4zM7 6h2v2H7zM3 7h2v2H3z' fill='%23000'/%3E%3C/svg%3E") center / contain no-repeat; image-rendering: pixelated; animation: nesbounce .9s cubic-bezier(.3,0,.7,1) infinite alternate; }
-@keyframes nesbounce { from { transform: translateY(-14px) rotate(0); } to { transform: translateY(6px) rotate(180deg); } }
-#ui.nesui .tap { font-family: 'NES', monospace; font-size: clamp(12px, 3.2vh, 22px); color: #fff; text-shadow: none; bottom: 18vh; animation: blink 1s steps(1, end) infinite; }
-@keyframes blink { 0%, 50% { opacity: 1 } 51%, 100% { opacity: 0 } }
-#ui.nesui .ver { font-family: 'NES', monospace; font-size: clamp(7px, 1.6vh, 10px); color: #9a9a9a; }
+#ui.nesui .m-title { overflow: hidden; }
+/* the living picture behind the title and the main menu, and the one of the versus (ui/lienzo.ts): it fills the window with square pixels */
+.tcv, .vcv { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); image-rendering: pixelated; z-index: 0; pointer-events: none; }
+.oculto { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.m-title .ver, .m-main .side, .m-main .corner { position: relative; z-index: 3; }
+#ui.nesui .m-title[data-escena="apertura"] .ver { visibility: hidden; }
+/* (one half at each side: the invitation to play is in the middle) */
+#ui.nesui .m-title .ver { position: absolute; bottom: max(5px, calc(env(safe-area-inset-bottom) * .4)); left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); display: flex; justify-content: space-between; align-items: flex-end; color: rgba(255, 255, 255, .78); text-shadow: 1px 1px 0 #1a1230; white-space: nowrap; }
+#ui.nesui .ver { font-family: 'NES', monospace; font-size: clamp(7px, min(1.9vh, .66vw), 12px); color: #9a9a9a; }
 /* main menu: a dialog box with the options, the ball points at the chosen one */
-#ui.nesui .m-main { background: #000 !important; justify-content: center; overflow: hidden; }
-#ui.nesui .m-main .nbox { background: #1d2f78; }
-#ui.nesui .m-main .tline { justify-content: flex-end; padding-right: 4vw; }
-/* on a phone held sideways the menu takes the whole height: the family stays on the title */
-@media (max-height: 560px) { .m-main .tline, .m-main .tballc { display: none; } }
-#ui.nesui .side { width: auto; align-items: center; padding: 0; gap: clamp(10px, 3vh, 24px); }
-#ui.nesui .mini-logo { align-items: center; }
-#ui.nesui .mini-logo b { font-size: clamp(22px, 6vh, 44px); color: #ffd447; text-shadow: 3px 3px 0 #e8423a; }
-#ui.nesui .mini-logo span { font-size: clamp(12px, 3vh, 22px); color: #fff; text-shadow: 2px 2px 0 #2f6fe0; margin-top: 6px; }
-#ui.nesui .nbox { display: flex; flex-direction: column; gap: clamp(2px, 1vh, 8px); border: 4px solid #fff; box-shadow: 0 0 0 4px #000, 0 0 0 8px #fff; padding: clamp(8px, 2.4vh, 18px) clamp(14px, 4vw, 36px) clamp(8px, 2.4vh, 18px) clamp(30px, 6vw, 52px); }
+#ui.nesui .m-main { overflow: hidden; }
+#ui.nesui .m-main .nbox { background: rgba(24, 34, 96, .94); }
+#ui.nesui .side { width: auto; align-items: center; padding: 0; gap: clamp(8px, 2.4vh, 18px); }
+/* the logo over the options is drawn with the scene behind (ui/portada.ts, logoChico): here is only its place, 42 px of the drawing */
+#ui.nesui .mini-logo { opacity: 0; width: calc(130 * var(--px, 2px)); height: calc(42 * var(--px, 2px)); overflow: hidden; margin: 0; }
+#ui.nesui .nbox { display: flex; flex-direction: column; gap: clamp(2px, 1vh, 8px); border: 4px solid #fff; box-shadow: 0 0 0 4px #000, 0 0 0 8px #fff; padding: clamp(8px, 2.4vh, 18px) clamp(14px, 4vw, 36px) clamp(8px, 2.4vh, 18px) max(clamp(30px, 6vw, 52px), calc(17 * var(--px, 2px))); }
 #ui.nesui .mbtn { background: none !important; border: 0; box-shadow: none !important; color: #fff; min-height: 0; padding: 4px 0; position: relative; }
 #ui.nesui .mbtn b { font-size: clamp(12px, 3vh, 20px); } #ui.nesui .mbtn em { font-size: clamp(7px, 1.6vh, 10px); color: #b0c4f0; opacity: 1; margin-top: 4px; }
 #ui.nesui .mbtn:hover, #ui.nesui .mbtn:focus-visible, #ui.nesui .mbtn:focus { transform: none; filter: none; outline: none; color: #ffd447; }
-#ui.nesui .mbtn:focus::before { content: ''; position: absolute; left: clamp(-30px, -4.6vw, -20px); top: 4px; width: clamp(12px, 3vh, 18px); height: clamp(12px, 3vh, 18px); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Ccircle cx='6' cy='6' r='5.5' fill='%23fff' stroke='%23000'/%3E%3Cpath d='M4 3h2v2H4zM7 6h2v2H7zM3 7h2v2H3z' fill='%23000'/%3E%3C/svg%3E") center / contain no-repeat; image-rendering: pixelated; animation: spin 1s steps(4) infinite; }
-#ui.nesui .fam { display: none; }
-#ui.nesui .corner .chip-o { background: var(--nesbg); color: #fff; border: 2px solid #fff; border-radius: 0; font-size: 9px; min-height: 30px; }
-#ui.nesui .dcard { background: var(--nesbg); color: #fff; border: 2px solid #fff; border-radius: 0; box-shadow: none; }
-#ui.nesui .dcard b { font-size: 9px; } #ui.nesui .dcard em { color: #b0c4f0; font-size: 7px; } #ui.nesui .dcard .dots i { border: 2px solid #fff; background: var(--nesbg); border-radius: 0; width: 10px; height: 10px; } #ui.nesui .dcard .dots i.on { background: #ffd447; }
-/* every other screen: white boxes over black */
-#ui.nesui .mhead h2 { font-size: clamp(14px, 3.6vh, 24px); color: #ffd447; text-shadow: 2px 2px 0 #e8423a; } #ui.nesui .mhead small { color: #b0c4f0; font-size: clamp(7px, 1.6vh, 10px); }
-#ui.nesui .btn { background: var(--nesbg); color: #fff; border: 3px solid #fff; border-radius: 0; box-shadow: none; font-size: clamp(11px, 2.6vh, 16px); min-height: 44px; }
-#ui.nesui .btn:active { transform: none; box-shadow: none; } #ui.nesui .btn.primary, #ui.nesui .btn.go { color: #ffd447; animation: blink 1.2s steps(1, end) infinite; }
-#ui.nesui .btn.back { width: 48px; } #ui.nesui .btn.back svg path { stroke: #fff; }
-#ui.nesui .qcol, #ui.nesui .vleft, #ui.nesui .vright, #ui.nesui .panel { background: var(--nesbg); color: #fff; border: 3px solid #fff; border-radius: 0; box-shadow: none; }
-#ui.nesui .menu2 .lbl { color: #7be3ff; font-size: clamp(8px, 2vh, 12px); } #ui.nesui .menu2 .lbl small { color: #b0c4f0; font-size: 7px; }
-#ui.nesui .menu2 .note, #ui.nesui .menu2 p { color: #ddd; font-size: clamp(8px, 1.9vh, 11px); line-height: 1.6; }
-#ui.nesui .chip-o { background: var(--nesbg); color: #fff; border: 0; border-radius: 0; font-size: clamp(8px, 2vh, 12px); min-height: 30px; padding: 2px 6px 2px 18px; position: relative; }
-#ui.nesui .chip-o.sel { background: var(--nesbg); color: #ffd447; }
-#ui.nesui .chip-o.sel::before { content: ''; position: absolute; left: 2px; top: 50%; width: 12px; height: 12px; margin-top: -6px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Ccircle cx='6' cy='6' r='5.5' fill='%23fff' stroke='%23000'/%3E%3Cpath d='M4 3h2v2H4zM7 6h2v2H7zM3 7h2v2H3z' fill='%23000'/%3E%3C/svg%3E") center / contain no-repeat; image-rendering: pixelated; }
-#ui.nesui .card { background: var(--nesbg); color: #fff; border: 2px solid #8aa0d8; border-radius: 0; box-shadow: none; } #ui.nesui .card.sel { border-color: #ffd447; box-shadow: 0 0 0 2px #ffd447; }
-#ui.nesui .card b { font-size: clamp(8px, 1.8vh, 11px); }
-/* the rival cards are narrow on a phone: the long team names shrink so they never run into the next card */
-#ui.nesui .kcards .card { min-width: 0; overflow: hidden; } #ui.nesui .kcards .card b, #ui.nesui .kcards .card em { font-size: clamp(6px, 0.74vw, 10px); white-space: nowrap; max-width: 100%; } #ui.nesui .card em { color: #b0c4f0; font-size: 7px; }
-#ui.nesui .wroom .board { border: 3px solid #fff; border-radius: 0; } #ui.nesui .wroom .spot b { font-size: 8px; background: var(--nesbg); border-radius: 0; } #ui.nesui .wroom .spot em { font-size: 7px; }
-#ui.nesui .wroom .wopts .chip-o { min-height: 26px; }
-#ui.nesui input[type=range] { accent-color: #ffd447; }
-#ui.nesui .m-main .side { margin: 0 auto; }
+#ui.nesui .mbtn:focus::before { content: ''; position: absolute; left: calc(-16 * var(--px, 2px)); top: 50%; width: calc(14 * var(--px, 2px)); height: calc(14 * var(--px, 2px)); margin-top: calc(-7 * var(--px, 2px)); background: url('./bolita.png') 0 0 / 1000% 100%; image-rendering: pixelated; animation: rueda .7s steps(10) infinite; }
+/* the buttons, and the gold plate that beats of the one that goes on (it never goes away) */
+#ui.nesui .btn { font-family: 'NES', monospace; background: rgba(24, 34, 96, .96); color: #fff; border: 3px solid #fff; border-radius: 0; box-shadow: 0 0 0 2px #1a1230; font-weight: 400; font-size: clamp(11px, 2.4vh, 18px); min-height: clamp(44px, 7vh, 60px); padding: 4px 16px; }
+#ui.nesui .btn:active { transform: translateY(2px); filter: brightness(1.2); }
+#ui.nesui .btn.primary { background: linear-gradient(#fff6b8 0 10%, #ffd447 10% 64%, #ffa42e 64%); color: #1a1230; border-color: #1a1230; box-shadow: 0 0 0 3px #fff, 0 0 0 5px #1a1230; animation: late 1.1s steps(1, end) infinite; }
+@keyframes late { 0%, 55% { transform: none; } 56%, 100% { transform: translateY(-2px); filter: brightness(1.1); } }
+#ui.nesui .chip-o { background: var(--nesbg); color: #fff; border: 0; border-radius: 0; font-size: clamp(8px, 2vh, 12px); min-height: 30px; padding: 2px 8px; position: relative; }
+/* the options at the left; the right half belongs to whoever goes with them (ui/portada.ts, menu) */
+#ui.nesui .m-main .side { margin: 0 0 0 calc(max(12px, env(safe-area-inset-left)) + clamp(8px, 4vw, 64px)); }
 #ui.nesui .m-main .corner { position: absolute; }
-
-/* the screen before the match: the map with the plane, then the VS (NES) */
-.vs.nesvs { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(4px, 1.6vh, 12px); background: #2c4a94; font-family: 'NES', monospace; padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
-.vs.nesvs * { font-family: 'NES', monospace; font-weight: 400; }
-/* the crests, the VS, the flags and the jumbo: one NES picture of 288 x 150 scaled up with square pixels */
-.nesvs .vcrest { height: min(60vh, calc(94vw * 176 / 320)); aspect-ratio: 320 / 176; image-rendering: pixelated; display: block; outline: 3px solid #fff; box-shadow: 6px 6px 0 #000; }
-.nesvs .vteams { display: flex; justify-content: center; gap: clamp(16px, 8vw, 90px); width: 100%; }
-.nesvs .vside { display: flex; flex-direction: column; align-items: center; gap: 4px; animation: none; }
-.nesvs .vside b { font-size: clamp(7px, 2.2vh, 13px); border: 2px solid #fff; border-radius: 0; background: #000; color: #fff; text-shadow: none; padding: 4px 8px; }
-.nesvs .vside.l b { color: #5ddb43; } .nesvs .vside.r b { color: #ffd447; }
-.nesvs .vrow { gap: 0; }
-.nesvs .vstyle { color: #fff; background: none; font-size: clamp(7px, 2vh, 12px); margin: 0; padding: 0 8px; text-align: center; }
-.nesvs .vtap { position: absolute; bottom: max(6px, env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; color: #9ab0e0; font-size: 8px; margin: 0; animation: blink 1s steps(1, end) infinite; }
 
 /* the match HUD in the NES letters: black boxes with a white rim */
 #hud .sb, #hud .clock, #hud .banner, #hud .hint, #hud .nes { font-family: 'NES', monospace; }
@@ -455,32 +241,47 @@ input[type=range] { width: 100%; height: 28px; accent-color: #5DDB43; }
 #hud .sb .team { font-size: clamp(8px, 1.8vh, 11px); font-weight: 400; } #hud .sb .t0 { background: #000; color: #5ddb43; } #hud .sb .t1 { background: #000; color: #ff8a2a; }
 #hud .sb .score { font-size: clamp(14px, 3.6vh, 22px); }
 #hud .clock { font-size: clamp(8px, 1.8vh, 11px); background: #000; border: 2px solid #fff; border-top: 0; border-radius: 0; padding: 3px 8px; }
-/* the banners of Nintendo World Cup: a black band over the bottom bar with the word in slanted orange letters (on touch screens the bottom
-   belongs to the buttons, so the band crosses the lower middle of the screen) */
+/* the banners of Nintendo World Cup: a black band over the bottom bar with the word in slanted orange letters. On touch screens the bottom belongs to the buttons and the
+   bar is up there under the clock: the word goes on a slanted plate in its place, as wide as it needs, and the play is never covered */
 #hud .banner { top: auto; bottom: 0; left: 0; right: 0; transform: none; height: clamp(40px, 13vh, 76px); padding: 0 max(18px, 6vw); display: flex; align-items: center; background: #000; border-top: 3px solid #000; text-shadow: none; transition: opacity .08s; pointer-events: none; z-index: 6; font-size: min(clamp(18px, 6.4vh, 44px), calc(86vw / var(--n, 10))); font-weight: 400; letter-spacing: .02em; }
 #hud .banner.show { transform: none; }
-#hud .banner span { display: inline-block; transform: skewX(-14deg); background: linear-gradient(180deg, #fff3b0 0%, #ffd447 28%, #ff9a2a 55%, #e8601a 80%, #b83a10 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(2px 2px 0 #5a1a08); white-space: nowrap; overflow: hidden; text-overflow: clip; max-width: 100%; }
-@media (pointer: coarse) { #hud .banner { bottom: auto; top: 58%; } }
-#hud .hint { font-size: clamp(8px, 2vh, 12px); font-weight: 400; color: #fff; background: #000; border: 3px solid #fff; border-radius: 0; padding: 6px 12px; }
+/* the word in the letters of the game (view/letras.ts): it slams in from the side */
+#hud .banner .let { image-rendering: pixelated; height: auto; display: block; max-width: 100%; } #hud .banner.show .let { animation: letra .2s cubic-bezier(.2,1.4,.4,1); }
+@keyframes letra { from { transform: translateX(-46vw); } }
+
+@media (pointer: coarse) {
+  #hud .banner, #hud .banner.show { bottom: auto; top: calc(max(8px, env(safe-area-inset-top)) + 46px); left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: 92vw; height: var(--placa, 47px); padding: 0 clamp(20px, 4vw, 44px); border: 0; clip-path: polygon(16px 0, 100% 0, calc(100% - 16px) 100%, 0 100%); }
+}
+@media (pointer: coarse) and (min-height: 560px) { #hud .banner, #hud .banner.show { top: calc(max(8px, env(safe-area-inset-top)) + 64px); } }
+#hud .hint { top: auto; bottom: 17%; font-size: clamp(8px, 2vh, 12px); font-weight: 400; color: #fff; background: #000; border: 3px solid #fff; border-radius: 0; padding: 6px 12px; }
 #hud .star { border-radius: 0; border: 2px solid #fff; background: #000; }
+/* la racha: the combo of a fighting game under the star bar of the team that is on fire, and the time it has for the next one */
+#hud .racha { position: absolute; top: calc(max(8px, env(safe-area-inset-top)) + 22px); display: none; pointer-events: none; }
+#hud .racha.l { left: max(8px, env(safe-area-inset-left)); } #hud .racha.r { right: calc(max(10px, env(safe-area-inset-right)) + 54px); }
+#hud .racha.on { display: block; animation: racha .26s cubic-bezier(.2,1.6,.4,1); }
+#hud .racha canvas { display: block; image-rendering: pixelated; height: auto; }
+#hud .racha i { display: block; height: 4px; margin: 0 4px 0; background: #ffe45c; border: 1px solid var(--ink); transform-origin: 0 50%; animation: gasta 6s linear forwards; }
+@keyframes racha { from { transform: scale(2.1) rotate(-7deg); opacity: .4; } }
+@keyframes gasta { to { transform: scaleX(0); } }
 #hud .nes .nb { font-size: clamp(7px, 1.6vh, 10px); font-weight: 400; }
 
 /* the "seguir" of a celebration that a person is playing: under the pause button, out of the way of the stick and the buttons */
 #hud .goon { position: fixed; top: calc(max(8px, env(safe-area-inset-top)) + 60px); right: max(10px, env(safe-area-inset-right)); pointer-events: auto; display: none; font-family: 'NES', monospace; font-size: clamp(7px, 1.9vh, 11px); color: #fff; background: #000; border: 3px solid #fff; padding: 8px 10px; min-height: 36px; cursor: pointer; touch-action: manipulation; }
 #hud .goon.show { display: block; animation: blink 1.2s steps(1, end) infinite; }
-#hud .hint.low { top: auto; bottom: max(6px, env(safe-area-inset-bottom)); font-size: clamp(6px, 1.7vh, 10px); padding: 5px 8px; white-space: nowrap; }
-/* the squads and the line of the rivals wait for the two crests to meet (vs.ts) */
-.nesvs .vteams, .nesvs .vstyle, .nesvs .vtap { visibility: hidden; }
-.nesvs.met .vteams, .nesvs.met .vstyle, .nesvs.met .vtap { visibility: visible; }
-.nesvs.met .vside.l { animation: inl .3s ease-out; } .nesvs.met .vside.r { animation: inr .3s ease-out; }
-/* the scoreboard after a goal (marcador.ts): the whole screen, the picture as big as it fits */
-.marcador { position: fixed; inset: 0; z-index: 58; background: #000; display: flex; align-items: center; justify-content: center; }
-.marcador canvas { width: min(100vw, calc(100vh * 320 / 180)); aspect-ratio: 320 / 180; image-rendering: pixelated; display: block; }
+/* the line of the teacher: under the action, clear of the buttons and of the strip at the bottom. In a choque it goes to the very bottom: the word and the bar are over it */
+#hud .hint.clase { font-size: clamp(8px, 2.4vh, 13px); line-height: 1.5; padding: 6px 11px; width: max-content; max-width: 90vw; text-align: center; border-color: #ffe45c; color: #fff3b0; z-index: 6; }
+#hud .hint.clase.bajo { bottom: 11%; }
+#hud.cinema .hint.clase.show { opacity: 1; }
+@media (pointer: coarse) { #hud .hint { bottom: 25%; } #hud .hint.clase { max-width: 60vw; } #hud .hint.clase.bajo { bottom: max(8px, env(safe-area-inset-bottom)); max-width: 40vw; } #hud .hint.low { bottom: max(6px, env(safe-area-inset-bottom)); } }
+#hud .hint.clase.show { animation: clase .18s cubic-bezier(.2,1.7,.4,1); } @keyframes clase { from { transform: translateX(-50%) scale(1.35); } }
+#hud .hint.low { font-size: clamp(6px, 1.7vh, 10px); padding: 5px 8px; white-space: nowrap; }
+/* the scoreboard after a goal (marcador.ts): a canvas that fills the window, like the VS; when it opens the match is behind it */
+.marcador { position: fixed; inset: 0; z-index: 58; overflow: hidden; background: #0b0818; touch-action: manipulation; }
+.marcador.abre { background: none; pointer-events: none; }
 
 /* the icons of the menus (ui/icons.ts, Pixelarticons): they take the colour and the size of the text they sit in */
 .pi { width: 1.5em; height: 1.5em; flex: none; vertical-align: -0.35em; margin-right: .45em; shape-rendering: crispEdges; }
 .mbtn .pi { width: clamp(22px, 6vh, 36px); height: clamp(22px, 6vh, 36px); margin: 0 0 0 auto; opacity: .9; }
-.mbtn { width: 100%; }
 
 /* a word at the top for a moment: a pad connects or goes (main.ts) */
 #toast { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 90; background: #0a0a1e; color: #ffd447; border: 3px solid #fff; padding: 8px 14px; font-family: NES, Pixelify, monospace; font-size: 12px; pointer-events: none; transition: opacity .4s; }

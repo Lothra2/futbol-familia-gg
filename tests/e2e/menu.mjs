@@ -5,32 +5,38 @@ const b = await launch();
 let bad = 0;
 const ok = (name, cond, extra = '') => { console.log(cond ? 'PASS' : 'FAIL', name, extra); if (!cond) bad++; };
 const inView = (r, w, h) => r && r.left >= -1 && r.top >= -1 && r.right <= w + 1 && r.bottom <= h + 1;
-for (const [w, h] of [[667, 375], [844, 390], [926, 428], [1024, 768], [1180, 820], [1280, 720], [1366, 1024]]) {
+// (750 x 292: an iPhone in Safari with the game inside another page that puts a bar of its own over it)
+for (const [w, h] of [[750, 292], [667, 375], [844, 390], [926, 428], [1024, 768], [1180, 820], [1280, 720], [1366, 1024]]) {
   const { page, errors, ctx } = await openGame(b, srv.url, '', { viewport: { width: w, height: h }, deviceScaleFactor: w < 1000 ? 2 : 1, hasTouch: w < 1000, isMobile: w < 1000 });
   await page.waitForSelector('#s-title', { timeout: 15000 });
   await page.evaluate(() => { window.__futbol.store.data.stats.guideSeen = true; });   // the tour of the first match has its own test (guide.mjs)
-  await page.screenshot({ path: `docs/qa/shots/m7_title_${w}x${h}.png` });
   ok(`${w}x${h}: la portada muestra el titulo y como empezar`, await page.evaluate(() => !!document.querySelector('.nlogo .t1') && /PRESIONA START|TOCA PARA JUGAR/.test(document.querySelector('.tap')?.textContent ?? '')));
-  // the land of a kingdom behind, the family of six on the grass (each one a cell of his sheet) and the ball that rolls by, all inside the screen
-  await page.waitForTimeout(400);
-  const tt = await page.evaluate(() => {
-    const r = (e) => { const b = e.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom, w: b.width, h: b.height }; };
-    const sp = [...document.querySelectorAll('#s-title .tsp')];
-    const cv = document.querySelector('#s-title .tballc'), px = cv.getContext('2d').getImageData(0, 0, 64, 64).data; let painted = 0; for (let i = 3; i < px.length; i += 4) if (px[i]) painted++;
-    return { land: getComputedStyle(document.querySelector('#s-title .tland')).backgroundImage, sprites: sp.map((e) => ({ ...r(e), img: e.style.backgroundImage, pos: e.style.backgroundPosition })), logo: r(document.querySelector('.nlogo')), tap: r(document.querySelector('.tap')), painted };
+  // the living picture behind: it covers the window with square pixels, and has the logo, the six of the family and a ball that moves
+  await page.waitForTimeout(1500);
+  const foto = () => page.evaluate(() => {
+    const cv = document.querySelector('#s-title .tcv'), b = cv.getBoundingClientRect(), W = cv.width, H = cv.height, d = cv.getContext('2d').getImageData(0, 0, W, H).data, E = window.__futbol.app.screens.escena, tonos = new Set(); let oro = 0, suma = 0;
+    for (let i = 0, n = 0; i < d.length; i += 4, n++) { tonos.add((d[i] << 16) | (d[i + 1] << 8) | d[i + 2]); suma = (suma * 31 + d[i] + d[i + 1] * 3) % 1000003; if (n < W * H * 0.45 && d[i] > 245 && Math.abs(d[i + 1] - 212) < 8 && Math.abs(d[i + 2] - 71) < 8) oro++; }
+    return { caja: [b.left, b.top, b.right, b.bottom].map(Math.round), W, H, cuadrado: Math.abs(b.width / W - b.height / H) < 0.01, tonos: tonos.size, oro, suma, estado: E.estado, sitios: [0, 1, 2, 3, 4, 5].map((i) => E.portada.sitio(i, W, H)), gente: ['papa', 'mama', 'sophie', 'thor', 'alana', 'juandi'].filter((id) => E.portada.quien(id)?.img.width > 100).length };
   });
-  ok(`${w}x${h}: la portada tiene el paisaje de un reino`, /assets\/stadium\/bg2?_[a-z]+\.png/.test(tt.land), tt.land);
-  ok(`${w}x${h}: la familia de seis esta formada en el pasto, dentro de la pantalla`, tt.sprites.length === 6 && tt.sprites.every((q) => q.w >= 96 && /assets\/nes\//.test(q.img) && q.pos && q.left >= -20 && q.right <= w + 20 && q.bottom <= h && q.top > h * 0.45), JSON.stringify(tt.sprites.map((q) => [Math.round(q.left), Math.round(q.top), q.w])));
-  ok(`${w}x${h}: el logo y el aviso caben y no se pisan con la familia`, inView(tt.logo, w, h) && tt.logo.bottom <= tt.tap.top + 2 && tt.tap.bottom <= Math.min(...tt.sprites.map((q) => q.top)) + 26, JSON.stringify([tt.logo.bottom, tt.tap.top, tt.tap.bottom, Math.min(...tt.sprites.map((q) => q.top))].map(Math.round)));
-  ok(`${w}x${h}: el balon nuevo esta pintado en la portada`, tt.painted > 150 && tt.painted < 400, String(tt.painted));
+  const t1 = await foto(); await page.waitForTimeout(350); const t2 = await foto();
+  ok(`${w}x${h}: la portada llena la pantalla con pixeles cuadrados`, t1.caja[0] <= 0 && t1.caja[1] <= 0 && t1.caja[2] >= w && t1.caja[3] >= h && t1.cuadrado && t1.estado === 'titulo', JSON.stringify([t1.caja, t1.W, t1.H, t1.estado]));
+  ok(`${w}x${h}: el logo dorado esta arriba y la escena se mueve`, t1.oro > 250 && t1.tonos > 80 && t1.suma !== t2.suma, JSON.stringify([t1.oro, t1.tonos]));
+  ok(`${w}x${h}: los seis de la familia estan en la portada, dentro de la pantalla`, t1.gente === 6 && t1.sitios.every(([x, y]) => x >= 18 && x <= t1.W - 18 && y <= t1.H - 20), JSON.stringify(t1.sitios.map((q) => q.map(Math.round))));
+  await page.screenshot({ path: `docs/qa/shots/m7_title_${w}x${h}.png` });
   await page.click('#s-title');
   await page.waitForSelector('#s-main');
   const mb = await page.evaluate(() => [...document.querySelectorAll('#s-main .mbtn')].map((e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }));
   ok(`${w}x${h}: los 5 botones del menu caben`, mb.length === 5 && mb.every((r) => r.l >= 0 && r.t >= 0 && r.r <= w && r.b <= h), JSON.stringify(mb.slice(-1)));
+  // whoever goes with the chosen option steps forward at the right, and does not get under the options
+  const heroe = await page.evaluate(async () => { const E = window.__futbol.app.screens.escena, cv = document.querySelector('#s-main .tcv'), b = document.querySelector('#s-main .side').getBoundingClientRect(), c = cv.getBoundingClientRect(); const a = E.op; document.querySelector('#s-main [data-act=cup]').focus(); return { a, b: E.op, estado: E.estado, libre: E.libre * (c.width / cv.width) + c.left, fin: b.right, logo: E.sitio }; });
+  ok(`${w}x${h}: el muñeco del menu cambia con la opcion y no tapa los botones`, heroe.a === 'quick' && heroe.b === 'cup' && heroe.estado === 'menu' && heroe.libre >= heroe.fin && !!heroe.logo, JSON.stringify(heroe));
+  await page.evaluate(() => document.querySelector('#s-main [data-act=quick]').focus()); await page.waitForTimeout(700);
   await page.screenshot({ path: `docs/qa/shots/m7_main_${w}x${h}.png` });
   // every screen opens, has its back button in view and Escape goes back
   for (const act of ['quick', 'cup', 'vitrina', 'settings', 'training', 'daily', 'guide']) {
     await page.click(`#s-main [data-act=${act}]`); await page.waitForSelector(`#s-${act}`);
+    // (the title, the boxes and the button come in from the sides: a third of a second)
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect.getTiming().iterations === Infinity), null, { timeout: 4000 });
     const back = await page.evaluate(() => { const r = document.querySelector('.btn.back').getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; });
     ok(`${w}x${h}: ${act} abre y su boton Atras se ve`, inView(back, w, h), JSON.stringify(back));
     if (act === 'quick') {
@@ -49,7 +55,7 @@ for (const [w, h] of [[667, 375], [844, 390], [926, 428], [1024, 768], [1180, 82
   await page.click('#c0 .chip-o[data-i="0"]'); await page.click('#diff .chip-o[data-i="0"]'); await page.click('#half .chip-o[data-i="0"]');
   await page.click('.go');
   ok(`${w}x${h}: sale la pantalla VS antes del partido`, await page.waitForSelector('#vs', { timeout: 3000 }).then(() => true, () => false));
-  await page.waitForFunction(() => window.__futbol.match?.phase, null, { timeout: 10000 });
+  await page.waitForFunction(() => window.__futbol.match?.phase && !document.getElementById('vs'), null, { timeout: 15000 });
   const m = await page.evaluate(() => { const m = window.__futbol.match; const sc = window.__futbol.scene; return { humans: m.humans.length, diff: m.difficulty, half: m.halfLength, controls: m.humans[0].controls, juandi: m.players.find((p) => p.team === 0 && p.charId === 'juandi').slot, papa: m.players.find((p) => p.team === 0 && p.charId === 'papa').slot, form: m.form[0], weather: m.weather, n: m.players.length, species: m.players.find((p) => p.team === 1).species, stadium: sc.stadium.world.name, pause: !document.getElementById('pause').classList.contains('hidden'), menu: !!document.querySelector('.menu2'), menuScene: window.__futbol.game.scene.isActive('Menu') }; });
   ok(`${w}x${h}: A jugar empieza con lo elegido`, m.humans === 2 && m.diff === 'tranquilos' && m.half === 60 && m.controls === 'easy' && m.juandi === 1 && m.papa === 3 && m.form === '2-2-1' && m.weather === 'lluvia' && m.n === 12 && m.species === 'tiburon' && /Arrecife/.test(m.stadium) && m.pause && !m.menu && !m.menuScene, JSON.stringify(m));
   await page.evaluate(() => window.__futbol.shell.pauseNow()); await page.waitForTimeout(200);
@@ -59,6 +65,15 @@ for (const [w, h] of [[667, 375], [844, 390], [926, 428], [1024, 768], [1180, 82
   ok(`${w}x${h}: volver quita la pausa y el partido y vuelve el escenario del menu`, await page.evaluate(() => document.getElementById('pause').classList.contains('hidden') && !document.getElementById('pause-menu') && !window.__futbol.game.scene.isActive('Match') && window.__futbol.game.scene.isActive('Menu')));
   ok(`${w}x${h}: sin errores de consola`, errors.length === 0, errors.join('|'));
   await ctx.close();
+}
+// an iPhone has no button for the full screen: the three steps are shown instead, whole, with their button in view, and they close
+for (const [w, h] of [[750, 292], [667, 277], [844, 390]]) {
+  const { page, errors, ctx } = await openGame(b, srv.url, 'menu=main', { viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1' }, () => { delete Element.prototype.requestFullscreen; delete Element.prototype.webkitRequestFullscreen; delete Element.prototype.webkitRequestFullScreen; });
+  await page.waitForSelector('#s-main'); await page.click('#s-main [data-act=fs]'); await page.waitForSelector('#fs-help'); await page.waitForTimeout(200);
+  const r = await page.evaluate(() => { const p = document.querySelector('#fs-help .panel'), q = document.querySelector('#fs-close').getBoundingClientRect(); return { pasos: document.querySelectorAll('#fs-help li').length, cabe: p.scrollHeight <= p.clientHeight + 1, abajo: q.bottom, fondo: getComputedStyle(p).borderRadius }; });
+  ok(`${w}x${h}: los pasos para verlo en pantalla completa caben con su botón`, r.pasos === 3 && r.cabe && r.abajo <= h && r.fondo === '0px', JSON.stringify(r));
+  await page.click('#fs-close'); ok(`${w}x${h}: y se cierran`, await page.evaluate(() => !document.getElementById('fs-help') && !!document.getElementById('s-main')));
+  ok(`${w}x${h}: sin errores de consola (pantalla completa)`, errors.length === 0, errors.join('|')); await ctx.close();
 }
 // settings persist
 {

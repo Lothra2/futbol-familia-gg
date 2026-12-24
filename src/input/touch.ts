@@ -1,4 +1,5 @@
 import type { Btn, InputRouter } from './router';
+import type { Llamada } from './llama';
 import { ICONS } from '../ui/icons';
 
 const SRC = 'touch';
@@ -6,7 +7,7 @@ const DEAD = 0.18;
 export type ControlMode = 'easy' | 'full';
 
 interface Ptr { kind: 'joy' | 'btn'; slot: number; btn?: Btn; ox: number; oy: number; el?: HTMLElement }
-const LABEL: Record<Btn, string> = { shoot: 'Tiro', pass: 'Pase', sprint: 'Sprint', special: 'Especial', jump: 'Salto' };
+const LABEL: Record<Btn, string> = { shoot: 'Tiro', pass: 'Pase', sprint: 'Correr', special: 'Especial', jump: 'Salto' };
 
 /** On screen controls. Every finger is bound to the zone where it first touched (pointerId), so one thumb can steer
  *  while another presses a button, and in two player mode each half of the tablet belongs to one player.
@@ -21,6 +22,7 @@ export class TouchUI {
   private mode: 'auto' | 'on' | 'off' = 'auto';
   private seenTouch = false;
   private bases: HTMLElement[] = [];
+  private slots: HTMLElement[] = []; private luz: string[] = [];
   private knobs: HTMLElement[] = [];
   private radius = 52;
   private look: 'normal' | 'suave' | 'minimo' = 'suave';
@@ -51,7 +53,9 @@ export class TouchUI {
   }
   /** Rebuilds the layout for the number of players and their control mode. Call when a match starts. */
   configure(players: 1 | 2, mirrorP2: boolean, modes: ControlMode[] = ['full', 'full']): void { this.players = players; this.mirror = mirrorP2; this.modes = modes; this.build(); this.refresh(); }
-  show(on: boolean): void { this.enabled = on; this.refresh(); }
+  show(on: boolean): void { this.enabled = on; this.root.classList.remove('mira'); this.refresh(); }
+  /** While a replay is on there is nothing to play with: the buttons go away, and a touch anywhere still skips it. */
+  mira(on: boolean): void { this.root.classList.toggle('mira', on); if (on) this.releaseAll(); }
   private refresh(): void {
     const visible = this.enabled && (this.mode === 'on' || (this.mode === 'auto' && this.coarse && !this.pad));
     this.root.classList.toggle('on', visible);
@@ -67,7 +71,7 @@ export class TouchUI {
 
   private build(): void {
     this.root.innerHTML = '';
-    this.bases = []; this.knobs = [];
+    this.bases = []; this.knobs = []; this.slots = []; this.luz = [];
     const small = this.players === 2;
     for (let s = 0; s < this.players; s++) {
       const mir = s === 1 && this.mirror;
@@ -78,7 +82,7 @@ export class TouchUI {
       slot.style.setProperty('--c', ['#FFD447', '#7BE3FF'][s] ?? '#fff');
       const btns: Btn[] = easy ? ['shoot', 'special'] : ['shoot', 'pass', 'jump', 'sprint', 'special'];
       slot.innerHTML = `<div class="tbase"><i class="tknob"></i></div>${btns.map((b) => this.btnHtml(b, easy)).join('')}`;
-      this.root.appendChild(slot);
+      this.root.appendChild(slot); this.slots.push(slot);
       this.bases.push(slot.querySelector('.tbase') as HTMLElement);
       this.knobs.push(slot.querySelector('.tknob') as HTMLElement);
     }
@@ -148,6 +152,17 @@ export class TouchUI {
 
   releaseAll(): void {
     for (const [id, p] of this.ptrs) { if (p.kind === 'btn') { p.el?.classList.remove('held'); this.router.setButton(p.slot, SRC, p.btn!, false); } else { this.bases[p.slot]?.classList.remove('show'); this.router.setAxis(p.slot, SRC, 0, 0); } this.ptrs.delete(id); }
+  }
+  /** Whether the buttons are on the screen. */
+  get puesta(): boolean { return this.root.classList.contains('on'); }
+  /** Lights the buttons of a person (input/llama.ts): how full her power is, whether it can be let go right now, and the button that answers what is coming at her. */
+  luces(slot: number, u: number, ya: boolean, pide: Llamada | null): void {
+    const el = this.slots[slot], n = Math.round(u * 24), key = `${n}${ya}${pide?.btn}${pide?.ya}`; if (!el || this.luz[slot] === key) return;
+    this.luz[slot] = key; el.style.setProperty('--lleno', `${Math.round((n / 24) * 100)}%`);
+    for (const b of el.querySelectorAll<HTMLElement>('.tbtn')) {
+      const k = b.dataset.b; b.classList.toggle('listo', k === 'special' && u >= 1);
+      b.classList.toggle('pide', pide ? k === pide.btn : k === 'special' && ya); b.classList.toggle('ya', !!pide?.ya && k === pide.btn);
+    }
   }
   /** Debug: number of fingers currently tracked. */
   get active(): number { return this.ptrs.size; }

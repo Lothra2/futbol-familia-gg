@@ -15,8 +15,12 @@ export const sy = (y: number, z = 0): number => y * PY - z * PZ;
 export const PK = 0.3;
 let VCX = 0, VCY = 0, VH = 270;
 export function setView(cx: number, cy: number, h: number): void { VCX = cx; VCY = cy; VH = Math.max(1, h); }
+/** The middle of the view and its height, as setView left them. */
+export const vista = (): { cx: number; cy: number; h: number } => ({ cx: VCX, cy: VCY, h: VH });
 /** Screen x of a point on the ground at world (x, y), with the perspective. */
 export const wx = (x: number, y: number): number => { const X = x * PX; return VCX + (X - VCX) * (1 + PK * ((y * PY - VCY) / VH)); };
+/** The other way round: the world x of the point of the ground at screen (`X`, y * PY) as the view is now. */
+export const iwx = (X: number, y: number): number => (VCX + (X - VCX) / (1 + PK * ((y * PY - VCY) / VH))) / PX;
 /** Screen box of everything that is drawn: the camera never shows past it. */
 export const BOUNDS = { x0: sx(-MARGIN.x), x1: sx(PITCH.w + MARGIN.x), y0: sy(-MARGIN.top), y1: sy(PITCH.d + MARGIN.bottom) } as const;
 /** Draw order of something standing on the ground at world y (the farther, the earlier). */

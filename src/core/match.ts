@@ -15,6 +15,9 @@ import { applyRubber } from './ai/difficulty';
 import { updateControl } from './control';
 import { stepCharge, stepFlight, superOpen, superShot, trackSuper, trySpecials, updateBar } from './specials';
 import { stepPenalties } from './penalties';
+import { stepDojo } from './dojo';
+import { stepLances } from './lances';
+import { stepVuelta } from './vuelta';
 import { aiMindsHazards, layoutHazards, stepHazards, type World } from './hazards';
 import type { ControlMode, DifficultyId, Match, Player, Strategy, Team, Weather } from './state';
 
@@ -64,7 +67,7 @@ export function createMatch(o: MatchOptions = {}): Match {
     t: 0, tick: 0, rng: new Rng(o.seed ?? 1), phase: 'kickoff', phaseT: 0, half: 1, clock: 0, halfLength: o.halfLength ?? 90, graceT: 0,
     score: [0, 0], firstKick: o.firstKick ?? 0, restart: null, players: [], ball: newBall(), events: [], nextId: 1,
     ai: o.ai ?? 'brain', difficulty: o.difficulty ?? 'normales', lastPass: null, lastGoal: null,
-    humans: [], hin: [null, null], bar: [0, 0], fury: [0, 0], hazards: o.world && !o.training ? layoutHazards(o.world) : [], special: null, flight: null, knockout: o.knockout ?? false, training: o.training ?? false, golden: false, pen: null, penWinner: null, cine: o.cine ?? 'full', specialsUsed: [0, 0],
+    humans: [], hin: [null, null], bar: [0, 0], fury: [0, 0], racha: [{ n: 0, t: -99, max: 0 }, { n: 0, t: -99, max: 0 }], duelo: null, hazards: o.world && !o.training ? layoutHazards(o.world) : [], special: null, flight: null, knockout: o.knockout ?? false, training: o.training ?? false, golden: false, pen: null, penWinner: null, cine: o.cine ?? 'full', specialsUsed: [0, 0],
     stats: { goals: [0, 0], shots: [0, 0], saves: [0, 0], specials: [0, 0] }, form: o.formation ?? ['2-1-2', '2-1-2'], weather: o.weather ?? 'sol', strat: o.strategy ?? { atk: 'mixto', def: 'mixto' }, data: { arc: Math.max(0, Math.min(3, o.arc ?? 0)) },
   };
   for (const [team, kind] of [[0, o.home ?? 'family'], [1, o.away ?? 'dragon']] as [Team, TeamKind][]) {
@@ -101,12 +104,14 @@ export function step(m: Match, dt: number = DT): void {
   if (m.phase !== 'over') {
     if (m.ai === 'dumb') for (const p of m.players) { if (p.control === 'ai') p.input = dumbThink(m, p); }
     else if (m.ai === 'brain') for (const p of m.players) { if (p.control === 'ai') { p.input = aiInput(m, p); if (m.hazards.length) aiMindsHazards(m, p, p.input); } }
-    if (m.training) for (const p of m.players) if (p.team === 1 && p.role !== 'gk') p.input = emptyInput();
+    if (m.training) { for (const p of m.players) if (p.team === 1 && p.role !== 'gk') p.input = emptyInput(); stepDojo(m); }
     if (m.tick % 30 === 0) applyRubber(m);
     trySpecials(m);
     // the súper patada: Tiro while the carrier flashes
     const o = m.phase === 'play' ? m.players.find((q) => q.id === m.ball.owner) : undefined;
     if (o && o.input.shootPressed && superOpen(m, o)) superShot(m, o);
+    stepVuelta(m);
+    stepLances(m, dt);
     stepCharge(m, dt);
     stepFlight(m, dt);
     const live = movesIn(m);
@@ -134,7 +139,7 @@ export function step(m: Match, dt: number = DT): void {
       tidyCones(m, dt);
       // a cone never keeps the ball: it goes to the closest of the family
       const o = m.players.find((q) => q.id === m.ball.owner);
-      if (o && o.team === 1 && o.role !== 'gk') {
+      if (o && o.team === 1 && o.role !== 'gk' && !m.special) {
         const f = m.players.filter((q) => q.team === 0 && q.role !== 'gk').sort((a, b) => Math.hypot(a.x - o.x, a.y - o.y) - Math.hypot(b.x - o.x, b.y - o.y))[0];
         if (f) { m.ball.owner = f.id; m.ball.state = 'owned'; f.x = Math.max(60, o.x - 40); f.y = o.y; }
       }
