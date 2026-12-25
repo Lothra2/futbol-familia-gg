@@ -193,12 +193,12 @@ export class Poder {
     const grow = Math.min(1, this.cargaT / 0.12);
     a.setTexture(key, Math.floor(t * (13 + 9 * u)) % AURA_N).setVisible(true).setPosition(Math.round(x), Math.round(y) + 1).setDepth(depthAt(c.wy) - 0.35).setFlipX(Math.floor(t * 5) % 2 === 1).setScale(grow * (0.92 + 0.14 * u), grow * (0.82 + 0.3 * u + 0.05 * pul)).setAlpha(0.94);
     // rings that close on him, on the grass
-    for (let i = 0; i < 3; i++) { const q = (t * (1.3 + u) + i / 3) % 1, R = 86 * (1 - q) ** 1.3 + 12; this.suelo.lineStyle(1 + Math.round(2 * q), i % 2 ? BLANCO : this.col, Math.min(1, q * 1.6) * grow).strokeEllipse(Math.round(x), Math.round(g), R * 2, R * 0.78); }
+    for (let i = 0; i < 3; i++) { const q = (t * (1.3 + u) + i / 3) % 1, R = 86 * (1 - q) ** 1.3 + 12; if (q > 0.16) this.suelo.lineStyle(1 + Math.round(2 * q), i % 2 ? BLANCO : this.col, 1).strokeEllipse(Math.round(x), Math.round(g), R * 2, R * 0.78); }
     // the air goes to him: short lines from all round
     this.lineas.setDepth(depthAt(c.wy) - 0.2);
     for (let i = 0; i < 15; i++) {
       const s = t * (1.9 + 1.3 * u) + azar(i) * 3, q = s % 1, n = i * 31 + Math.floor(s), A = azar(n) * Math.PI * 2, r = 96 * (1 - q) ** 1.6 + 16, l = 8 + 18 * q, ca = Math.cos(A), sa = Math.sin(A) * 0.72;
-      this.lineas.lineStyle(i % 3 ? 1 : 2, i % 3 === 1 ? this.col : BLANCO, Math.min(1, q * 2)).lineBetween(Math.round(x + ca * r), Math.round(cy + sa * r), Math.round(x + ca * (r + l)), Math.round(cy + sa * (r + l)));
+      if (q > 0.12) this.lineas.lineStyle(i % 3 ? 1 : 2, i % 3 === 1 ? this.col : BLANCO, 1).lineBetween(Math.round(x + ca * r), Math.round(cy + sa * r), Math.round(x + ca * (r + l)), Math.round(cy + sa * (r + l)));
     }
     // stones and sparks that leave the ground
     this.echa += dt * (26 + 40 * u);
@@ -361,7 +361,7 @@ export class Poder {
       case 'bomba': g.fillStyle(0x7fe0ff, 0.28 * a).fillCircle(X, Y, s).lineStyle(1, BLANCO, a).strokeCircle(X, Y, s).fillStyle(BLANCO, a).fillRect(X - Math.round(s * 0.5), Y - Math.round(s * 0.5), 1, 1); break;
       case 'pluma': { const q = Math.sin(fase) > 0 ? 1 : -1; g.fillStyle(col, a).fillRect(X - 3, Y, 6, 2).fillRect(X - 3 * q, Y - 1, 2, 1).fillStyle(0x9fc4d8, a).fillRect(X - 3, Y + 1, 6, 1); break; }
       case 'roca': g.fillStyle(0x2a1f1a, a).fillRect(X - 1, Y - 1, s + 1, s + 1).fillStyle(col, a).fillRect(X - 1, Y - 1, s, s); break;
-      case 'polvo': g.fillStyle(col, a * 0.8).fillCircle(X, Y, s); break;
+      case 'polvo': if (s >= 1) g.fillStyle(col, a).fillCircle(X, Y, s); break;
       default: g.fillStyle(col, a).fillRect(X - (s >> 1), Y - (s >> 1), Math.max(1, Math.round(s)), Math.max(1, Math.round(s)));
     }
   }
@@ -372,16 +372,17 @@ export class Poder {
       m.vy += m.g * dt; m.x += m.vx * dt; m.y += m.vy * dt; const drag = Math.exp(-dt * (m.f === 'pluma' || m.f === 'hoja' ? 3 : m.f === 'polvo' || m.f === 'bomba' ? 2.4 : 0.9)); m.vx *= drag; if (m.f !== 'roca' && m.f !== 'gota') m.vy *= drag;
       if (m.f === 'pluma' || m.f === 'hoja') m.x += Math.sin(m.t * 7 + m.fase) * 26 * dt;
       if (m.y > m.piso) { m.y = m.piso; if (m.marca) { this.pon({ x: m.x, y: m.piso, f: m.marca, t: 0, dur: rnd(1.2, 2.4), s: 5, col: m.col }); L.splice(i, 1); continue; } m.vy = m.f === 'roca' ? -m.vy * 0.35 : 0; m.vx *= 0.5; }
-      const k = m.t / m.dur, a = k > 0.7 && m.f !== 'roca' && m.f !== 'px' ? 1 - (k - 0.7) / 0.35 : 1;
+      // (what is about to go out blinks, as in the games of then, instead of getting paler)
+      const k = m.t / m.dur; if (k > 0.72 && m.f !== 'roca' && m.f !== 'px' && m.f !== 'brasa' && m.f !== 'polvo' && Math.floor(m.t * 30) % 2) continue;
       if (m.f === 'brasa') { const c = k < 0.16 ? 0xfff6c8 : k < 0.36 ? 0xffe45c : k < 0.62 ? 0xff8a2a : k < 0.84 ? 0xd8281a : 0x5a1a18; this.uno(g, m.x, m.y, 'px', c, Math.max(1, m.s * (1 - k * 0.7)), 0, 1); continue; }
-      this.uno(g, m.x, m.y, m.f, m.col, m.f === 'px' && k > 0.6 ? 1 : m.f === 'polvo' ? m.s * (0.6 + k * 0.7) : m.s, m.fase + m.t * 14, Math.max(0, a));
+      this.uno(g, m.x, m.y, m.f, m.col, m.f === 'px' && k > 0.6 ? 1 : m.f === 'polvo' ? m.s * (k < 0.5 ? 0.6 + k * 0.9 : 2.1 * (1 - k)) : m.s, m.fase + m.t * 14, 1);
     }
   }
   private pintaOndas(dt: number): void {
     const g = this.suelo;
     for (let i = this.ondas.length - 1; i >= 0; i--) {
       const o = this.ondas[i]; o.t += dt; if (o.t >= o.dur) { this.ondas.splice(i, 1); continue; } if (o.t < 0) continue;
-      const k = o.t / o.dur, e = 1 - (1 - k) ** 2.4, R = o.r0 + (o.r1 - o.r0) * e; g.lineStyle(Math.max(1, Math.round(o.w * (1 - k))), o.col, 1 - k * k).strokeEllipse(Math.round(o.x), Math.round(o.y), R * 2, R * 0.78);
+      const k = o.t / o.dur, e = 1 - (1 - k) ** 2.4, R = o.r0 + (o.r1 - o.r0) * e; g.lineStyle(Math.max(1, Math.round(o.w * (1 - k))), o.col, 1).strokeEllipse(Math.round(o.x), Math.round(o.y), R * 2, R * 0.78);
     }
   }
   private pintaFugaces(dt: number): void {
@@ -398,7 +399,7 @@ export class Poder {
     for (let i = this.rayos.length - 1; i >= 0; i--) {
       const r = this.rayos[i]; r.t += dt; if (r.t > 0.2) { this.rayos.splice(i, 1); continue; }
       const k = r.t / 0.2; if (k > 0.35 && Math.floor(r.t * 60) % 3 === 0) continue;
-      this.quebrada(g, r.pts, 9 * (1 - k), 0xffb800, 0.45); this.quebrada(g, r.pts, Math.max(2, 5 * (1 - k)), 0xffe95c, 1); this.quebrada(g, r.pts, 2, BLANCO, 1);
+      this.quebrada(g, r.pts, 9 * (1 - k), 0xffb800, 1); this.quebrada(g, r.pts, Math.max(2, 5 * (1 - k)), 0xffe95c, 1); this.quebrada(g, r.pts, 2, BLANCO, 1);
       const m = r.pts, j = 6; if (m.length > 10) this.quebrada(g, [m[j], m[j + 1], m[j] + 14, m[j + 1] + 12, m[j] + 18, m[j + 1] + 30, m[j] + 32, m[j + 1] + 42], 2, 0xfff6c8, 1 - k);
     }
   }
@@ -441,16 +442,17 @@ export class Poder {
         const q = (k - 0.3) / 0.56, r0 = R * (0.3 + 0.95 * q), r1 = R * (1.06 + 0.5 * q);
         this.corona(g, b.x, y, 12, r0 - 3, r1 + 8, 1 - q * 0.7, 0.2, TINTA); this.corona(g, b.x, y, 12, r0, r1 + 4, 0.86 - q * 0.6, 0.2, T[0]); this.corona(g, b.x, y, 12, r0 + 3, r1 * 0.94, 0.62 - q * 0.4, 0.2, T[1]); this.corona(g, b.x, y, 12, r0 + 5, r1 * 0.8, 0.34 - q * 0.2, 0.2, BLANCO);
       }
-      g.lineStyle(Math.max(1, Math.round(5 * (1 - k))), T[1], 1 - k).strokeCircle(b.x, y, (24 + 110 * e) * b.k);
+      if (k < 0.8) g.lineStyle(Math.max(1, Math.round(5 * (1 - k * 1.2))), T[1], 1).strokeCircle(b.x, y, Math.round((24 + 110 * e) * b.k));
     }
   }
-  /** The lines of a manga: from the edges of the screen to the ball. */
+  /** The lines of a manga: from the edges of the screen to the ball. Solid, a whole pixel wide up to the very tip, and they go away by running off the
+   *  screen: neither broken into dots nor paler. */
   private pintaFoco(cx: number, cy: number, W: number, H: number): void {
     const g = this.foco.clear(); if (this.focoT <= 0 || this.suave) return;
-    const k = 1 - this.focoT / this.focoD, X = this.focoP.x - cx, Y = this.focoP.y - cy, s = Math.floor(this.focoT * 24), far = Math.hypot(W, H), in0 = H * (0.34 + 0.5 * k);
+    const k = 1 - this.focoT / this.focoD, X = this.focoP.x - cx, Y = this.focoP.y - cy, s = Math.floor(this.focoT * 24), far = Math.hypot(W, H), in0 = H * 0.36 + far * 0.62 * k ** 1.8;
     for (let i = 0; i < 40; i++) {
-      const A = ((i + azar(i + s * 41) * 0.9) / 40) * Math.PI * 2, r = in0 * (0.85 + 0.6 * azar(i * 3 + s * 7)), w = (0.008 + 0.022 * azar(i * 5 + s)) * (1 - k * 0.6);
-      g.fillStyle(i % 4 === 0 ? this.col : i % 4 === 2 ? TINTA : BLANCO, 0.92 - k * 0.5).fillTriangle(Math.round(X + Math.cos(A) * r), Math.round(Y + Math.sin(A) * r), X + Math.cos(A - w) * far, Y + Math.sin(A - w) * far, X + Math.cos(A + w) * far, Y + Math.sin(A + w) * far);
+      const A = ((i + azar(i + s * 41) * 0.9) / 40) * Math.PI * 2, r = in0 * (0.85 + 0.6 * azar(i * 3 + s * 7)), w = (0.008 + 0.022 * azar(i * 5 + s)) * (1 - k * 0.6), col = i % 4 === 0 ? this.col : i % 4 === 2 ? TINTA : BLANCO; if (r > far) continue;
+      g.lineStyle(1, col, 1).lineBetween(Math.round(X + Math.cos(A) * r), Math.round(Y + Math.sin(A) * r), Math.round(X + Math.cos(A) * far), Math.round(Y + Math.sin(A) * far)).fillStyle(col, 1).fillTriangle(Math.round(X + Math.cos(A) * r), Math.round(Y + Math.sin(A) * r), X + Math.cos(A - w) * far, Y + Math.sin(A - w) * far, X + Math.cos(A + w) * far, Y + Math.sin(A + w) * far);
     }
   }
 }

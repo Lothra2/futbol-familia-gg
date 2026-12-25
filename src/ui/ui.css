@@ -1,6 +1,10 @@
 @font-face { font-family: 'Pixelify'; src: url('/assets/fonts/PixelifySans-latin-400.woff2') format('woff2'); font-weight: 400; font-display: block; }
 @font-face { font-family: 'Pixelify'; src: url('/assets/fonts/PixelifySans-latin-700.woff2') format('woff2'); font-weight: 700; font-display: block; }
 @font-face { font-family: 'NES'; src: url('/assets/fonts/PressStart2P-latin-400.woff2') format('woff2'); font-weight: 400 700; font-display: block; }
+/* the star and the arrows, that those types do not have: without these a phone puts its own smooth ones (tools/build_signos.py) */
+@font-face { font-family: 'Pixelify'; src: url('/assets/fonts/Signos-pixelify.woff2') format('woff2'); font-weight: 400; unicode-range: U+2190-2193, U+25B6, U+25C0, U+2605; font-display: block; }
+@font-face { font-family: 'Pixelify'; src: url('/assets/fonts/Signos-pixelify.woff2') format('woff2'); font-weight: 700; unicode-range: U+2190-2193, U+25B6, U+25C0, U+2605; font-display: block; }
+@font-face { font-family: 'NES'; src: url('/assets/fonts/Signos-nes.woff2') format('woff2'); font-weight: 400 700; unicode-range: U+2190-2193, U+25B6, U+25C0, U+2605; font-display: block; }
 :root {
   --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px);
   --ink: #2A1B3D; --panel: #FFF4DE; --btn: #FFD447; --btn-dark: #E0A82E; --ok: #5DDB43;
@@ -9,16 +13,18 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: #1c1230; overflow: hidden; overscroll-behavior: none;
   font-family: 'Pixelify', 'Trebuchet MS', sans-serif; color: var(--ink); user-select: none; -webkit-user-select: none; touch-action: none; }
-#stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
-#game { position: relative; line-height: 0; }
-#game canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+#stage { position: fixed; inset: 0; overflow: hidden; }
+/* (main.ts puts it in the middle of the window, on a whole pixel of the screen) */
+#game { position: absolute; line-height: 0; }
+#game canvas { image-rendering: pixelated; display: block; }
 #ui, #touch { position: fixed; inset: 0; pointer-events: none; }
 #ui { z-index: 30; }   /* above the touch controls: the pause button and every menu must stay tappable */
 #ui > *, #touch > * { pointer-events: auto; }
 .hidden { display: none !important; }
 
 /* ---------- pause button and generic buttons ---------- */
-.hud-pause { position: fixed; top: max(8px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); pointer-events: auto !important; width: 48px; height: 48px; font-family: inherit; font-size: 20px; font-weight: 700; color: var(--ink); background: var(--btn); border: 4px solid var(--ink); border-radius: 12px; box-shadow: 0 4px 0 var(--btn-dark), 0 4px 0 4px var(--ink); touch-action: manipulation; padding: 0; }
+.hud-pause { position: fixed; top: max(8px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); pointer-events: auto !important; width: 48px; height: 48px; background: none; border: 0; touch-action: manipulation; padding: 0; }
+.hud-pause svg { position: absolute; top: 0; right: 0; width: calc(24 * var(--p2, 2px)); height: calc(24 * var(--p2, 2px)); display: block; }
 .panel { background: var(--panel); border: 4px solid var(--ink); border-radius: 20px; box-shadow: 0 6px 0 var(--ink); padding: clamp(12px, 2.4vh, 22px) clamp(14px, 3vw, 28px); max-width: min(94vw, 720px); max-height: 94vh; overflow: auto; text-align: center; margin: auto; }
 .btn { font-family: inherit; font-size: clamp(20px, 3.4vh, 26px); font-weight: 700; color: var(--ink); background: var(--btn); border: 4px solid var(--ink); border-radius: 16px; padding: 10px 22px; min-height: 64px; box-shadow: 0 5px 0 var(--btn-dark), 0 5px 0 4px var(--ink); cursor: pointer; touch-action: manipulation; }
 .btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--btn-dark), 0 2px 0 4px var(--ink); }
@@ -31,27 +37,29 @@ html, body { margin: 0; height: 100%; background: #1c1230; overflow: hidden; ove
 #rotate { position: fixed; inset: 0; background: #2A1B3D; color: #fff; display: none; align-items: center; justify-content: center; text-align: center; font-size: 28px; z-index: 60; padding: 24px; }
 #rotate.on { display: flex; }
 /* (the picture of ui/gira.ts covers the words: they are for whoever has it read aloud) */
-#rotate .gcv { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); image-rendering: pixelated; }
+#rotate .gcv { position: absolute; image-rendering: pixelated; }
 /* the first thing there is to see, before any script: the dark of the opening (ui/apertura.ts) and its ball, bouncing on the tip of the bar. bola.png is the ball of the game
    (view/ballart.ts) painted 24 times: two bounces, one turn */
-#loading { position: fixed; inset: 0; z-index: 70; background: #07060f; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; padding-top: 70px; color: #fff; font: 400 14px/1 'NES', monospace; letter-spacing: 2px; }
+#loading { position: fixed; inset: 0; z-index: 70; background: #07060f; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; padding-top: 70px; color: #fff; font: 400 16px/1 'NES', monospace; letter-spacing: 2px; }
 #loading .via { position: relative; width: min(64vw, 360px); height: 14px; background: #14182f; box-shadow: 0 -4px 0 #fff, 0 4px 0 #fff, -4px 0 0 #fff, 4px 0 0 #fff; }
 #loadbar { position: absolute; left: 0; top: 0; bottom: 0; width: 0; transition: width .3s linear; background: repeating-linear-gradient(90deg, rgba(255,255,255,.14) 0 20px, transparent 20px 40px), linear-gradient(#8be06a 0 4px, #3a9144 4px 10px, #1f6638 10px); }
 #loadbar b { position: absolute; right: -40px; bottom: calc(100% + 4px); width: 80px; height: 120px; background: url('./bola.png') 0 0 / 2400% 100%; image-rendering: pixelated; animation: bota 1.8s steps(24) infinite; }
 @keyframes bota { to { background-position-x: 104.348%; } }   /* (24 steps of one picture: 100% is the last one) */
+/* (it is drawn at twice its size: with these two densities that is not a whole number of pixels of the screen) */
+@media (resolution: 1.25dppx) { #loadbar b { width: 96px; height: 144px; right: -48px; } }
+@media (resolution: 1.75dppx) { #loadbar b { width: calc(640px / 7); height: calc(960px / 7); right: calc(-320px / 7); } }
 
 /* ---------- touch controls (see GAME_DESIGN section 4) ---------- */
 #touch { display: none; z-index: 20; touch-action: none; }
 #touch.on { display: block; pointer-events: auto; }
 .tslot { position: absolute; top: 0; bottom: 0; left: 0; right: 0; }
 .tslot.two.s0 { right: 50%; } .tslot.two.s1 { left: 50%; }
-.tbase { position: absolute; width: 104px; height: 104px; margin: -52px 0 0 -52px; border-radius: 50%; border: 4px solid rgba(255,255,255,.75); background: rgba(42,27,61,.28); display: none; pointer-events: none; }
+.tbase { position: absolute; width: 104px; height: 104px; margin: -52px 0 0 -52px; display: none; pointer-events: none; }
 .tbase.show { display: block; }
-.tknob { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; background: var(--c, #fff); border: 4px solid var(--ink); }
-.tbtn { position: absolute; border-radius: 50%; border: 4px solid var(--ink); background: rgba(255,244,222,.82); color: var(--ink); font-family: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; touch-action: none; padding: 0; box-shadow: 0 4px 0 var(--ink); user-select: none; -webkit-user-select: none; }
-.tbtn span { display: block; width: 48%; height: 48%; line-height: 0; } .tbtn span svg { display: block; width: 100%; height: 100%; }
-.tbtn em { font-style: normal; font-size: 12px; font-weight: 700; line-height: 1; margin-top: 2px; }
-.tbtn.held { background: var(--c, #FFD447); transform: translateY(3px); box-shadow: none; }
+.tknob { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; }
+.tbtn { position: absolute; border: 0; border-radius: 50%; background: none; touch-action: none; padding: 0; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+/* (they are drawn in square pixels, by ui/botones.ts: here is only where each one goes and how big its place is) */
+#touch canvas { position: absolute; display: block; image-rendering: pixelated; pointer-events: none; }
 /* one player, full controls */
 .tbtn.shoot { width: 88px; height: 88px; right: calc(22px + var(--sr)); bottom: calc(22px + var(--sb)); }
 .tbtn.pass { width: 72px; height: 72px; right: calc(124px + var(--sr)); bottom: calc(30px + var(--sb)); }
@@ -69,7 +77,6 @@ html, body { margin: 0; height: 100%; background: #1c1230; overflow: hidden; ove
 .tslot.two .tbtn.jump { width: 54px; height: 54px; right: calc(150px + var(--sr)); bottom: calc(14px + var(--sb)); }
 .tslot.two.easy .tbtn.shoot { width: 72px; height: 72px; }
 .tslot.two.easy .tbtn.special { width: 60px; height: 60px; right: calc(14px + var(--sr)); bottom: calc(90px + var(--sb)); }
-.tslot.two .tbtn em { font-size: 10px; }
 /* mirrored player 2: buttons on the left of its half */
 .tslot.mir .tbtn { right: auto; }
 .tslot.two.mir .tbtn.shoot { left: calc(10px + var(--sl)); } .tslot.two.mir .tbtn.pass { left: calc(82px + var(--sl)); }
@@ -83,7 +90,7 @@ body.is-full .fs-btn { display: none !important; }
 /* ---------- HUD of the match ---------- */
 #hud { position: fixed; inset: 0; pointer-events: none; }
 #hud.hidden { display: none; }
-#hud.cinema .sb, #hud.cinema .clock, #hud.cinema .star, #hud.cinema .racha, #hud.cinema .hint { opacity: 0; transition: opacity .1s; }
+#hud.cinema .sb, #hud.cinema .clock, #hud.cinema .star, #hud.cinema .racha, #hud.cinema .hint { opacity: 0; transition: none; }
 #hud > * { pointer-events: none; }
 .sb { position: absolute; top: max(6px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: stretch; gap: 0; background: rgba(42,27,61,.88); border: 3px solid var(--ink); border-radius: 12px; color: #fff; overflow: hidden; box-shadow: 0 3px 0 rgba(0,0,0,.25); }
 .sb .team { display: flex; align-items: center; padding: 2px 10px; font-size: clamp(12px, 2.4vh, 16px); font-weight: 700; min-width: 70px; justify-content: center; }
@@ -97,33 +104,31 @@ body.is-full .fs-btn { display: none !important; }
 .nes .nb.l, .nes .nb.r { flex: 1 1 0; } .nes .nb.r { justify-content: flex-end; }
 .nes .nb em { font-style: normal; color: #ffd447; } .nes .nb.r em { color: #ff8a8a; }
 .nes .nb i { width: 10px; height: 10px; background: #7be3ff; display: inline-block; } .nes .nb.r i { background: #ff5e7e; order: 3; }
-.nes .nb.c { gap: 8px; padding: 2px 6px; } .nes canvas { width: clamp(72px, 11vw, 120px); height: auto; image-rendering: pixelated; display: block; }
+.nes .nb.c { gap: 8px; padding: 2px 6px; } .nes canvas { box-sizing: content-box; height: auto; image-rendering: pixelated; display: block; }
 .nes #nclock { font-size: clamp(14px, 3vh, 20px); min-width: 44px; text-align: center; }
 #hud.cinema .nes { opacity: 0; }
 /* the penalties (ui/penales.ts) have their own scoreboard, and only one button does anything */
-.pcv { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); image-rendering: pixelated; z-index: 10; pointer-events: none; }
+.pcv { position: fixed; image-rendering: pixelated; z-index: 10; pointer-events: none; }
 #hud.penales .sb, #hud.penales .clock, #hud.penales .star, #hud.penales .racha, #hud.penales .nes { display: none; }
 #touch.penales .tbtn:not(.shoot) { display: none; }
 #touch.mira > * { visibility: hidden; }
-#hud.franja .sb, #hud.franja .clock, #hud.franja .star, #hud.franja .racha, #hud.franja .nes { opacity: 0; transition: opacity .06s; }
+#hud.franja .sb, #hud.franja .clock, #hud.franja .star, #hud.franja .nes { opacity: 0; } #hud.franja .racha { visibility: hidden; animation: none; }
 @media (pointer: coarse) {
   .nes { top: calc(max(6px, env(safe-area-inset-top)) + clamp(52px, 11vh, 70px)); bottom: auto; left: 50%; right: auto; transform: translateX(-50%); background: transparent; border: 0; padding: 0; }
-  .nes .nb.l, .nes .nb.r, .nes #nclock { display: none; } .nes .nb.c { border: 0; padding: 0; opacity: .85; }
-  .nes canvas { width: clamp(70px, 11vw, 96px); border: 2px solid rgba(255,244,222,.8); }
+  .nes .nb.l, .nes .nb.r, .nes #nclock { display: none; } .nes .nb.c { border: 0; padding: 0; }
+  .nes canvas { border: 2px solid #fff4de; }
 }
 @media (pointer: fine) { .clock { display: none; } }
 .star { position: absolute; top: max(8px, env(safe-area-inset-top)); width: clamp(70px, 18vw, 150px); height: 14px; background: rgba(42,27,61,.78); border: 3px solid var(--ink); border-radius: 10px; overflow: hidden; }
 .star.left { left: max(10px, env(safe-area-inset-left)); } .star.right { right: calc(max(10px, env(safe-area-inset-right)) + 56px); }
 .star i { display: block; height: 100%; width: 0; background: #FFD447; transition: width .15s; }
-.star span { position: absolute; right: 3px; top: -3px; font-size: 14px; color: #fff; text-shadow: 0 1px 0 var(--ink); }
-.star.full i { background: #fff; animation: pulse .5s infinite alternate; box-shadow: 0 0 8px #FFD447; }
-@keyframes pulse { from { opacity: .55 } to { opacity: 1 } }
-.banner { position: absolute; top: 24%; left: 50%; transform: translate(-50%, -16px); opacity: 0; transition: .2s; font-size: clamp(26px, 8vh, 56px); font-weight: 700; color: #fff; text-shadow: 0 4px 0 var(--ink), 4px 0 0 var(--ink), -4px 0 0 var(--ink), 0 -4px 0 var(--ink); text-align: center; white-space: nowrap; }
+.star svg { position: absolute; right: 2px; top: calc((10px - 7 * var(--p1, 1px)) / 2); width: calc(7 * var(--p1, 1px)); height: calc(7 * var(--p1, 1px)); display: block; }
+.star.full i { background: #fff; animation: pulse .34s step-end infinite; }
+@keyframes pulse { 0% { background: #fff; } 50% { background: #FFD447; } }
+.banner { position: absolute; top: 24%; left: 50%; transform: translate(-50%, -16px); opacity: 0; font-size: clamp(26px, 8vh, 56px); font-weight: 700; color: #fff; text-shadow: 0 4px 0 var(--ink), 4px 0 0 var(--ink), -4px 0 0 var(--ink), 0 -4px 0 var(--ink); text-align: center; white-space: nowrap; }
 .banner.show { opacity: 1; transform: translate(-50%, 0); }
-.hint { position: absolute; top: 46%; left: 50%; transform: translateX(-50%); opacity: 0; transition: .15s; font-size: clamp(16px, 3.4vh, 22px); font-weight: 700; color: var(--ink); background: #FFF4DE; border: 3px solid var(--ink); border-radius: 12px; padding: 2px 14px; }
+.hint { position: absolute; top: 46%; left: 50%; transform: translateX(-50%); opacity: 0; font-size: clamp(16px, 3.4vh, 22px); font-weight: 700; color: var(--ink); background: #FFF4DE; border: 3px solid var(--ink); border-radius: 12px; padding: 2px 14px; }
 .hint.show { opacity: 1; }
-.flash { position: absolute; inset: 0; background: #fff; opacity: 0; transition: opacity .22s ease-out; }
-.flash.on { opacity: .6; transition: none; }
 .big-score { display: flex; align-items: center; justify-content: center; gap: 14px; font-size: clamp(18px, 4vh, 26px); margin: 4px 0; }
 .big-score b { font-size: clamp(34px, 9vh, 60px); line-height: 1; }
 .msg { font-size: clamp(18px, 3.4vh, 26px) !important; font-weight: 700; color: #c4408b; }
@@ -135,8 +140,6 @@ body.is-full .fs-btn { display: none !important; }
 .menu2 { flex-direction: column; justify-content: flex-start; align-items: stretch; gap: 10px; color: #fff; }
 .m-main { flex-direction: row; justify-content: flex-start; align-items: center; }
 .m-title { justify-content: center; align-items: center; cursor: pointer; }
-@keyframes bob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-.1em) } }
-@keyframes spin { to { transform: rotate(360deg) } }
 @keyframes blink { 0%, 50% { opacity: 1 } 51%, 100% { opacity: 0 } }
 .side { display: flex; flex-direction: column; }
 .mbtn { display: flex; align-items: center; gap: 14px; text-align: left; font-family: inherit; cursor: pointer; outline: none; touch-action: manipulation; width: 100%; }
@@ -147,14 +150,15 @@ body.is-full .fs-btn { display: none !important; }
 
 /* ---------- the end of a match (ui/final.ts): the picture fills the window, and over its foot what each of the family won and the buttons ---------- */
 #ui .screen.fin { padding: 0; background: none; flex-direction: column; align-items: stretch; justify-content: flex-end; overflow: hidden; }
-.finpie { position: relative; z-index: 2; display: flex; flex-direction: column; gap: clamp(5px, 1.3vh, 12px); padding: 0 max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); font-family: 'NES', monospace; color: #fff; letter-spacing: .02em; opacity: 0; transform: translateY(24px); transition: opacity .2s steps(4), transform .2s steps(4); pointer-events: none; }
-.fin.listo .finpie { opacity: 1; transform: none; pointer-events: auto; }
-.finx { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; font-size: clamp(8px, 1.6vh, 13px); line-height: 1.5; }
+.finpie { position: relative; z-index: 2; display: flex; flex-direction: column; gap: clamp(5px, 1.3vh, 12px); padding: 0 max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); font-family: 'NES', monospace; color: #fff; letter-spacing: .02em; opacity: 0; pointer-events: none; }
+.fin.listo .finpie { opacity: 1; pointer-events: auto; animation: pie .2s step-end; }
+@keyframes pie { 0% { transform: translateY(24px); } 33% { transform: translateY(12px); } 66% { transform: translateY(4px); } }
+.finx { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; font-size: clamp(8px, 1.6vh, 13px); line-height: 1.2; }
 .rec, .dbox { background: #ffd447; color: #1a1230; border: 2px solid #1a1230; box-shadow: 0 0 0 2px #fff; padding: 3px 10px; } .dbox { background: rgba(24, 34, 96, .95); color: #fff; } .dbox b { color: #ffd447; font-weight: 400; } .dbox small { color: #b0c4f0; font-size: 1em; } .dbox .corto { display: none; }
 @media (max-height: 470px) { .dbox .largo, .dbox small { display: none; } .dbox .corto { display: inline; } .xt.lvup .xl { display: none; } }
 .xgrid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(5px, .8vw, 12px); text-align: left; }
 .xt { display: flex; align-items: center; gap: clamp(3px, .5vw, 8px); min-width: 0; background: rgba(24, 34, 96, .95); border: 2px solid #fff; box-shadow: 0 0 0 2px #1a1230; padding: 4px clamp(4px, .6vw, 10px) 4px 0; font-size: clamp(7px, min(1.75vh, 1.05vw), 15px); overflow: hidden; }
-.xt .av { margin: -9px 0 -6px -1px; } .xt .xi { flex: 1; min-width: 0; line-height: 1.2; } .xt b { font-weight: 400; } .xt .xn { display: flex; align-items: center; gap: clamp(3px, .5vw, 8px); margin: clamp(3px, .6vh, 6px) 0; white-space: nowrap; } .xt .lv { background: #ffd447; color: #1a1230; border: 0; border-radius: 0; padding: 2px 3px 1px; font-size: 1em; }
+.xt .av { margin: -9px 0 -6px -1px; } .xt .xi { flex: 1; min-width: 0; line-height: 1.05; } .xt b { font-weight: 400; } .xt .xn { display: flex; align-items: center; gap: clamp(3px, .5vw, 8px); margin: clamp(2px, .4vh, 5px) 0; white-space: nowrap; } .xt .lv { background: #ffd447; color: #1a1230; border: 0; border-radius: 0; padding: 2px 3px 1px; font-size: 1em; }
 .xt .xl { display: flex; align-items: center; gap: 4px; } .xt u { text-decoration: none; color: #8fb4ff; } .xt .xp { flex: 1;  height: clamp(6px, 1.4vh, 11px); border: 2px solid #1a1230; border-radius: 0; box-shadow: 0 0 0 1px #8aa0d8; background: #0c1238; overflow: hidden; margin: 0 1px 1px; } .xt .xp i { display: block; height: 100%; background: linear-gradient(#c8ff8a 0 35%, #5ddb43 35% 75%, #2f9a3a 75%); transition: width 1s steps(20, end); }
 .xt em { font-style: normal; color: #a6f08a; } .xt .up { color: #ffd447; } .xt small { display: block; color: #fff; font-size: 1em; line-height: 1.3; margin-top: 3px; }
 .xt.lvup { background: #7a2f8a; border-color: #ffd447; animation: salta 1s steps(6) infinite; } @keyframes salta { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(-6px); } }
@@ -170,16 +174,10 @@ body.is-full .fs-btn { display: none !important; }
 /* ---------- practice with Thor ---------- */
 
 /* ---------- buttons that cover less of the game (iPhone): glass look, a ghost after a moment without touching, smaller on short screens ---------- */
-#touch[data-look="suave"] { --ga: .16; --gb: .42; }
-#touch[data-look="minimo"] { --ga: .1; --gb: .36; }
-#touch[data-look="suave"] .tbtn, #touch[data-look="minimo"] .tbtn { background: rgba(255,244,222,var(--ga)); border: 3px solid rgba(42,27,61,var(--gb)); box-shadow: none; transition: opacity .4s, background .12s; -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); }
-#touch[data-look="suave"] .tbtn span svg, #touch[data-look="minimo"] .tbtn span svg { filter: drop-shadow(0 0 1.5px rgba(255,255,255,.95)) drop-shadow(0 0 1px rgba(255,255,255,.8)); }
-#touch[data-look="suave"] .tbtn em { font-size: 10px; color: var(--ink); text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 2px #fff; }
-#touch[data-look="minimo"] .tbtn em { display: none; }
+#touch[data-look="suave"] .tbtn, #touch[data-look="minimo"] .tbtn { transition: opacity .3s steps(4, end); }
 #touch[data-look="suave"].fade .tbtn:not(.held) { opacity: .38; }
 #touch[data-look="minimo"].fade .tbtn:not(.held) { opacity: .45; }
-#touch[data-look="suave"] .tbtn.held, #touch[data-look="minimo"] .tbtn.held { background: var(--c, #FFD447); opacity: 1; transform: none; border-color: var(--ink); }
-#touch[data-look="suave"] .tbase, #touch[data-look="minimo"] .tbase { border-width: 3px; border-color: rgba(255,255,255,.55); background: rgba(42,27,61,.16); }
+#touch[data-look] .tbtn.held { opacity: 1; }
 @media (max-height: 430px) {
   #touch[data-look="suave"] .tslot:not(.two) .tbtn.shoot, #touch[data-look="minimo"] .tslot:not(.two) .tbtn.shoot { width: 74px; height: 74px; right: calc(20px + var(--sr)); bottom: calc(18px + var(--sb)); }
   #touch[data-look="suave"] .tslot:not(.two) .tbtn.pass, #touch[data-look="minimo"] .tslot:not(.two) .tbtn.pass { width: 60px; height: 60px; right: calc(106px + var(--sr)); bottom: calc(24px + var(--sb)); }
@@ -190,12 +188,7 @@ body.is-full .fs-btn { display: none !important; }
   #touch[data-look="suave"] .tslot.easy:not(.two) .tbtn.special, #touch[data-look="minimo"] .tslot.easy:not(.two) .tbtn.special { width: 66px; height: 66px; right: calc(34px + var(--sr)); bottom: calc(118px + var(--sb)); }
 }
 /* the buttons answer the match (input/llama.ts): Especial fills up with the star bar and turns gold, and the one that solves what is coming lights up under the thumb */
-.tbtn { isolation: isolate; } .tbtn.shoot { --luz: #ff7a6b; } .tbtn.jump { --luz: #ff9ad6; } .tbtn.special { --luz: #ffd447; }
-.tbtn.special::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: 50%; background: linear-gradient(to top, #ffd447 var(--lleno, 0%), transparent 0); opacity: .85; }
-#touch[data-look] .tbtn.listo:not(.held) { opacity: .9; border-color: rgba(42,27,61,.8); }
-#touch[data-look] .tbtn.pide:not(.held) { opacity: 1; background: var(--luz); border-color: var(--ink); box-shadow: 0 0 0 3px #fff, 0 0 16px 6px var(--luz); animation: pide .42s ease-in-out infinite alternate; }
-#touch[data-look] .tbtn.ya:not(.held) { --luz: #ffe45c; box-shadow: 0 0 0 4px #fff, 0 0 20px 9px #ffb02e; animation: pideya .13s ease-in-out infinite alternate; }
-@keyframes pide { from { transform: scale(1.02); } to { transform: scale(1.12); } } @keyframes pideya { from { transform: scale(1.12); } to { transform: scale(1.22); } }
+#touch[data-look] .tbtn.listo:not(.held) { opacity: .9; } #touch[data-look] .tbtn.pide:not(.held) { opacity: 1; transition: none; }
 /* the presentation of a match (ui/vs.ts): one picture over the whole window; when its doors open the match is behind */
 .vs { position: fixed; inset: 0; z-index: 60; overflow: hidden; background: #0b0818; touch-action: manipulation; }
 .vs.abre { background: none; pointer-events: none; }
@@ -207,12 +200,14 @@ body.is-full .fs-btn { display: none !important; }
 /* title */
 #ui.nesui .m-title { overflow: hidden; }
 /* the living picture behind the title and the main menu, and the one of the versus (ui/lienzo.ts): it fills the window with square pixels */
-.tcv, .vcv { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); image-rendering: pixelated; z-index: 0; pointer-events: none; }
+.tcv, .vcv { position: absolute; image-rendering: pixelated; z-index: 0; pointer-events: none; }
 .oculto { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .m-title .ver, .m-main .side, .m-main .corner { position: relative; z-index: 3; }
 #ui.nesui .m-title[data-escena="apertura"] .ver { visibility: hidden; }
 /* (one half at each side: the invitation to play is in the middle) */
 #ui.nesui .m-title .ver { position: absolute; bottom: max(5px, calc(env(safe-area-inset-bottom) * .4)); left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); display: flex; justify-content: space-between; align-items: flex-end; color: rgba(255, 255, 255, .78); text-shadow: 1px 1px 0 #1a1230; white-space: nowrap; }
+/* (in a window with little width the dedication goes in two lines: the invitation is 200 px of the drawing) */
+#ui.nesui .m-title .ver span { max-width: calc(50vw - 114 * var(--px, 2px)); white-space: normal; line-height: 1.35; text-wrap: balance; } #ui.nesui .m-title .ver span:last-child { text-align: right; }
 #ui.nesui .ver { font-family: 'NES', monospace; font-size: clamp(7px, min(1.9vh, .66vw), 12px); color: #9a9a9a; }
 /* main menu: a dialog box with the options, the ball points at the chosen one */
 #ui.nesui .m-main { overflow: hidden; }
@@ -220,7 +215,7 @@ body.is-full .fs-btn { display: none !important; }
 #ui.nesui .side { width: auto; align-items: center; padding: 0; gap: clamp(8px, 2.4vh, 18px); }
 /* the logo over the options is drawn with the scene behind (ui/portada.ts, logoChico): here is only its place, 42 px of the drawing */
 #ui.nesui .mini-logo { opacity: 0; width: calc(130 * var(--px, 2px)); height: calc(42 * var(--px, 2px)); overflow: hidden; margin: 0; }
-#ui.nesui .nbox { display: flex; flex-direction: column; gap: clamp(2px, 1vh, 8px); border: 4px solid #fff; box-shadow: 0 0 0 4px #000, 0 0 0 8px #fff; padding: clamp(8px, 2.4vh, 18px) clamp(14px, 4vw, 36px) clamp(8px, 2.4vh, 18px) max(clamp(30px, 6vw, 52px), calc(17 * var(--px, 2px))); }
+#ui.nesui .nbox { display: flex; flex-direction: column; gap: clamp(2px, 1vh, 8px); border: 4px solid #fff; box-shadow: 0 0 0 4px #000, 0 0 0 8px #fff; padding: clamp(8px, 2.4vh, 18px) clamp(12px, 1.6vw, 22px) clamp(8px, 2.4vh, 18px) max(clamp(30px, 6vw, 52px), calc(17 * var(--px, 2px))); }
 #ui.nesui .mbtn { background: none !important; border: 0; box-shadow: none !important; color: #fff; min-height: 0; padding: 4px 0; position: relative; }
 #ui.nesui .mbtn b { font-size: clamp(12px, 3vh, 20px); } #ui.nesui .mbtn em { font-size: clamp(7px, 1.6vh, 10px); color: #b0c4f0; opacity: 1; margin-top: 4px; }
 #ui.nesui .mbtn:hover, #ui.nesui .mbtn:focus-visible, #ui.nesui .mbtn:focus { transform: none; filter: none; outline: none; color: #ffd447; }
@@ -243,11 +238,11 @@ body.is-full .fs-btn { display: none !important; }
 #hud .clock { font-size: clamp(8px, 1.8vh, 11px); background: #000; border: 2px solid #fff; border-top: 0; border-radius: 0; padding: 3px 8px; }
 /* the banners of Nintendo World Cup: a black band over the bottom bar with the word in slanted orange letters. On touch screens the bottom belongs to the buttons and the
    bar is up there under the clock: the word goes on a slanted plate in its place, as wide as it needs, and the play is never covered */
-#hud .banner { top: auto; bottom: 0; left: 0; right: 0; transform: none; height: clamp(40px, 13vh, 76px); padding: 0 max(18px, 6vw); display: flex; align-items: center; background: #000; border-top: 3px solid #000; text-shadow: none; transition: opacity .08s; pointer-events: none; z-index: 6; font-size: min(clamp(18px, 6.4vh, 44px), calc(86vw / var(--n, 10))); font-weight: 400; letter-spacing: .02em; }
+#hud .banner { top: auto; bottom: 0; left: 0; right: 0; transform: none; height: clamp(40px, 13vh, 76px); padding: 0 max(18px, 6vw); display: flex; align-items: center; background: #000; border-top: 3px solid #000; text-shadow: none; transition: none; pointer-events: none; z-index: 6; font-size: min(clamp(18px, 6.4vh, 44px), calc(86vw / var(--n, 10))); font-weight: 400; letter-spacing: .02em; }
 #hud .banner.show { transform: none; }
-/* the word in the letters of the game (view/letras.ts): it slams in from the side */
-#hud .banner .let { image-rendering: pixelated; height: auto; display: block; max-width: 100%; } #hud .banner.show .let { animation: letra .2s cubic-bezier(.2,1.4,.4,1); }
-@keyframes letra { from { transform: translateX(-46vw); } }
+/* the word in the letters of the game (view/letras.ts): it slams in from the side, a few pictures held and each on a whole pixel. Whatever slides between two pixels is seen blurred */
+#hud .banner .let { image-rendering: pixelated; height: auto; display: block; } #hud .banner.show .let { animation: letra .2s step-end; }
+@keyframes letra { 0% { transform: translateX(-480px); } 17% { transform: translateX(-280px); } 34% { transform: translateX(-120px); } 51% { transform: translateX(-32px); } 68% { transform: translateX(12px); } 85% { transform: none; } }
 
 @media (pointer: coarse) {
   #hud .banner, #hud .banner.show { bottom: auto; top: calc(max(8px, env(safe-area-inset-top)) + 46px); left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: 92vw; height: var(--placa, 47px); padding: 0 clamp(20px, 4vw, 44px); border: 0; clip-path: polygon(16px 0, 100% 0, calc(100% - 16px) 100%, 0 100%); }
@@ -258,11 +253,10 @@ body.is-full .fs-btn { display: none !important; }
 /* la racha: the combo of a fighting game under the star bar of the team that is on fire, and the time it has for the next one */
 #hud .racha { position: absolute; top: calc(max(8px, env(safe-area-inset-top)) + 22px); display: none; pointer-events: none; }
 #hud .racha.l { left: max(8px, env(safe-area-inset-left)); } #hud .racha.r { right: calc(max(10px, env(safe-area-inset-right)) + 54px); }
-#hud .racha.on { display: block; animation: racha .26s cubic-bezier(.2,1.6,.4,1); }
+#hud .racha.on { display: block; }
 #hud .racha canvas { display: block; image-rendering: pixelated; height: auto; }
-#hud .racha i { display: block; height: 4px; margin: 0 4px 0; background: #ffe45c; border: 1px solid var(--ink); transform-origin: 0 50%; animation: gasta 6s linear forwards; }
-@keyframes racha { from { transform: scale(2.1) rotate(-7deg); opacity: .4; } }
-@keyframes gasta { to { transform: scaleX(0); } }
+#hud .racha i { display: block; height: 4px; margin: 0 4px 0; background: linear-gradient(#ffe45c 0 0) 0 0 / 100% 100% no-repeat var(--ink); border: 1px solid var(--ink); animation: gasta 6s steps(24, end) forwards; }
+@keyframes gasta { to { background-size: 0% 100%; } }
 #hud .nes .nb { font-size: clamp(7px, 1.6vh, 10px); font-weight: 400; }
 
 /* the "seguir" of a celebration that a person is playing: under the pause button, out of the way of the stick and the buttons */
@@ -273,8 +267,20 @@ body.is-full .fs-btn { display: none !important; }
 #hud .hint.clase.bajo { bottom: 11%; }
 #hud.cinema .hint.clase.show { opacity: 1; }
 @media (pointer: coarse) { #hud .hint { bottom: 25%; } #hud .hint.clase { max-width: 60vw; } #hud .hint.clase.bajo { bottom: max(8px, env(safe-area-inset-bottom)); max-width: 40vw; } #hud .hint.low { bottom: max(6px, env(safe-area-inset-bottom)); } }
-#hud .hint.clase.show { animation: clase .18s cubic-bezier(.2,1.7,.4,1); } @keyframes clase { from { transform: translateX(-50%) scale(1.35); } }
+#hud .hint.clase.show { animation: clase .18s step-end; } @keyframes clase { 0% { transform: translate(-50%, 16px); } 30% { transform: translate(-50%, -4px); } 65% { transform: translateX(-50%); } }
 #hud .hint.low { font-size: clamp(6px, 1.7vh, 10px); padding: 5px 8px; white-space: nowrap; }
+/* (with a mouse or a pad the strip with the giant is at the foot of the screen: the line goes under the score, and covers neither his face nor the word) */
+@media (pointer: fine) { #hud .hint.low { top: 52px; bottom: auto; } }
+/* the NES type is made of 8 x 8 squares, so its letters have clean edges only in sizes that are a multiple of 8 pixels of the screen (--n8, main.ts) */
+@supports (width: round(up, 1px, 1px)) {
+  #hud .sb .team, #hud .clock { font-size: round(up, clamp(8px, 1.8vh, 11px) - .1px, var(--n8, .01px)); } #hud .sb .score { font-size: round(clamp(14px, 3.6vh, 22px), var(--n8, .01px)); }
+  #hud .hint { font-size: round(up, clamp(8px, 2vh, 12px) - .1px, var(--n8, .01px)); } #hud .hint.low { font-size: round(up, clamp(6px, 1.7vh, 10px) - .1px, var(--n8, .01px)); }
+  #hud .hint.clase { font-size: round(clamp(8px, 2.4vh, 13px), var(--n8, .01px)); } #hud .goon { font-size: round(up, clamp(7px, 1.9vh, 11px) - .1px, var(--n8, .01px)); }
+  #hud .nes .nb { font-size: round(up, clamp(7px, 1.6vh, 10px) - .1px, var(--n8, .01px)); } #hud .nes #nclock { font-size: round(clamp(14px, 3vh, 20px), var(--n8, .01px)); }
+  #ui.nesui .mbtn b { font-size: round(up, clamp(12px, 3vh, 20px) * .9, var(--n8, .01px)); } #ui.nesui .mbtn em { font-size: round(up, clamp(7px, 1.6vh, 10px) * .9, var(--n8, .01px)); }
+  #ui.nesui .btn { font-size: round(up, clamp(11px, 2.4vh, 18px) * .88, var(--n8, .01px)); } #ui.nesui .chip-o { font-size: round(up, clamp(8px, 2vh, 12px) * .9, var(--n8, .01px)); } #ui.nesui .ver { font-size: round(up, clamp(7px, min(1.9vh, .66vw), 12px) * .9, var(--n8, .01px)); }
+  .finx { font-size: round(up, clamp(8px, 1.6vh, 13px) * .9, var(--n8, .01px)); } .xt { font-size: round(up, clamp(7px, min(1.75vh, 1.05vw), 15px) * .86, var(--n8, .01px)); } #toast { font-size: round(up, 11px, var(--n8, .01px)); }
+}
 /* the scoreboard after a goal (marcador.ts): a canvas that fills the window, like the VS; when it opens the match is behind it */
 .marcador { position: fixed; inset: 0; z-index: 58; overflow: hidden; background: #0b0818; touch-action: manipulation; }
 .marcador.abre { background: none; pointer-events: none; }
@@ -284,5 +290,5 @@ body.is-full .fs-btn { display: none !important; }
 .mbtn .pi { width: clamp(22px, 6vh, 36px); height: clamp(22px, 6vh, 36px); margin: 0 0 0 auto; opacity: .9; }
 
 /* a word at the top for a moment: a pad connects or goes (main.ts) */
-#toast { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 90; background: #0a0a1e; color: #ffd447; border: 3px solid #fff; padding: 8px 14px; font-family: NES, Pixelify, monospace; font-size: 12px; pointer-events: none; transition: opacity .4s; }
-#toast.out { opacity: 0; }
+#toast { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 90; background: #0a0a1e; color: #ffd447; border: 3px solid #fff; padding: 8px 14px; font-family: NES, Pixelify, monospace; font-size: 12px; pointer-events: none; }
+#toast.out { display: none; }

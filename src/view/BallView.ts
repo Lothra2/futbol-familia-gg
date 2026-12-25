@@ -199,9 +199,11 @@ export class BallView {
     if (look.spin) { this.rot = rotate(this.rot, 0, 0, 1, look.spin); this.turns++; }
     this.paint(look.shape, look.pals[Math.floor(t * 20) % look.pals.length], look.flame ? { ux, uy, t: Math.floor(t * 30) / 30, len: look.flame } : undefined);
 
+    // (a hard shot has the streak of the air it cuts: with it no copies of the ball, that together are a smudge)
+    const corta = !kind && this.kickHard && this.kickT > APLASTA_T && this.kickT < 0.6 && b.state === 'free' && vs > 260 && this.trail.length > 2;
     this.ghosts.forEach((o, i) => {
       const q = this.trail[(i + 1) * 2];
-      if (!q || i >= look.ghosts) { o.setVisible(false); return; }
+      if (!q || corta || i >= look.ghosts) { o.setVisible(false); return; }
       o.setVisible(true).setPosition(q.x, q.y).setScale(1 - i * 0.09).setAlpha(0.62 - i * 0.1).setTint(tint).setDepth(depthAt(b.y) + 0.4 - i * 0.01);
     });
     // the triple ball: two more balls weave round the real one
@@ -214,7 +216,8 @@ export class BallView {
 
     // ------------------------------------------------------------------ what is drawn round it
     // the streak of a hard shot: the air it cuts, wide at the ball and thin where it came from
-    if (!kind && this.kickHard && this.kickT > APLASTA_T && this.kickT < 0.6 && b.state === 'free' && vs > 260 && this.trail.length > 2) this.streak(g, x, y, ux, uy, Math.min(66, vs * 0.1) * Math.min(1, (0.6 - this.kickT) * 4), BALL_R * 0.8, this.kickKind === 'hard' ? 0xffc24a : 0xbfeaff);
+    // (it comes out from behind the ball, that is seen whole)
+    const cola = BALL_R * 0.62 * (look.shape.sx ?? 1); if (corta) this.streak(g, x - ux * cola, y - uy * cola, ux, uy, Math.min(66, vs * 0.1) * Math.min(1, (0.6 - this.kickT) * 4), BALL_R * 0.8 * Math.min(1, (look.shape.sy ?? 1) * 1.15), this.kickKind === 'hard' ? 0xffc24a : 0xbfeaff);
     const r = look.shape.r, tr = this.trail;
     const dot = (cx: number, cy: number, s: number, col: number, a = 1): void => { g.fillStyle(col, Math.max(0, a)).fillRect(Math.round(cx - s / 2), Math.round(cy - s / 2), s, s); };
     switch (look.move) {
@@ -285,10 +288,10 @@ export class BallView {
     }
   }
 
-  /** A long thin wedge behind something that goes (ux, uy): the colour outside, white inside. */
+  /** A long thin wedge behind something that goes (ux, uy): the colour outside, white inside. Solid, and whole up to its tip. */
   private streak(g: Phaser.GameObjects.Graphics, x: number, y: number, ux: number, uy: number, len: number, w: number, col: number): void {
     const px = -uy, py = ux;
-    for (const [k, l, c, a] of [[1, 1, col, 0.55], [0.55, 0.72, 0xffffff, 0.9]] as const) g.fillStyle(c, a).fillTriangle(x + px * w * k, y + py * w * k, x - px * w * k, y - py * w * k, x - ux * len * l, y - uy * len * l);
+    for (const [k, l, c] of [[1, 1, col], [0.55, 0.72, 0xffffff]] as const) g.lineStyle(1, c, 1).lineBetween(Math.round(x), Math.round(y), Math.round(x - ux * len * l), Math.round(y - uy * len * l)).fillStyle(c, 1).fillTriangle(x + px * w * k, y + py * w * k, x - px * w * k, y - py * w * k, x - ux * len * l, y - uy * len * l);
   }
   /** The star of an impact (Nekketsu): eight spikes, long and short by turns. */
   private star(g: Phaser.GameObjects.Graphics, x: number, y: number, r: number, c1: number, c2: number): void {

@@ -26,10 +26,10 @@ for (const [w, h, touch] of [[1280, 720, false], [667, 375, true], [844, 390, tr
       await page.click('#gk [data-two="0"]');
     }
     if (tab === 'tactil') {
-      const full = await page.evaluate(() => document.querySelectorAll('.phone .tb').length);
-      await page.click('#gt [data-easy="1"]');
-      const easy = await page.evaluate(() => document.querySelectorAll('.phone .tb').length);
-      ok(`${w}x${h}: controles faciles tiene menos botones (${full} a ${easy})`, easy === 3 && full === 6, `${full} ${easy}`);
+      // (the phone is a living picture: what it is asked to draw, what it says to whoever does not see it, and that it is painted)
+      const tel = async (v) => { await page.waitForFunction((v) => { const e = document.querySelector('.phone .vivo'); return e?.dataset.v === v && e.querySelector('canvas'); }, v, { timeout: 5000 }); await page.waitForTimeout(120); return page.evaluate(() => { const p = document.querySelector('.phone'), c = p.querySelector('canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return { botones: p.getAttribute('aria-label').split('están los botones ')[1].split(/, | y /).length, pintado: +(n / (c.width * c.height)).toFixed(2) }; }); };
+      const full = await tel('tactil:full:'); await page.click('#gt [data-easy="1"]'); const easy = await tel('tactil:easy:');
+      ok(`${w}x${h}: controles faciles tiene menos botones (${full.botones} a ${easy.botones})`, easy.botones === 2 && full.botones === 5 && Math.min(easy.pintado, full.pintado) > 0.5, JSON.stringify({ full, easy }));
       await page.click('#gt [data-easy="0"]');
     }
     await page.screenshot({ path: `docs/qa/shots/guia_${tab}_${w}x${h}.png` });

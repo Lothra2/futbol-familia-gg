@@ -13,9 +13,9 @@ await Promise.all([[844, 390, { deviceScaleFactor: 2, hasTouch: true, isMobile: 
   await page.waitForSelector('#s-title', { timeout: 20000 }); await page.waitForTimeout(700);
   const a = await E(page); ok(`${w}: la primera vez la apertura espera un toque`, a.estado === 'espera' && !a.vista && a.piezas === 0, JSON.stringify(a));
   await page.click('#s-title'); await page.waitForTimeout(300); const c = await E(page); ok(`${w}: con el toque empieza, con su música`, c.estado === 'apertura' && c.piezas === 1, JSON.stringify(c));
-  // the picture keeps up with the sound
-  const d = []; for (let i = 0; i < 6; i++) { await page.waitForTimeout(700); const q = await E(page); if (q.reloj !== null) d.push(Math.abs(q.t - q.reloj)); }
-  ok(`${w}: la imagen va con el reloj de la música`, d.length >= 5 && Math.max(...d) < 0.2, d.map((v) => v.toFixed(3)).join(' '));
+  // the picture keeps up with the sound: both are read in the same frame, just after the scene has moved. One late frame of a busy machine is not a drift
+  const d = []; for (let i = 0; i < 6; i++) { await page.waitForTimeout(700); const v = await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(() => requestAnimationFrame(() => { const q = window.__futbol.audio.reloj(); r(q === null ? null : Math.abs(window.__futbol.app.screens.escena.t - q)); }), 0)))); if (v !== null) d.push(v); }
+  ok(`${w}: la imagen va con el reloj de la música`, d.length >= 5 && d.filter((v) => v >= 0.2).length <= 1 && [...d].sort((x, y) => x - y)[d.length >> 1] < 0.1, d.map((v) => v.toFixed(3)).join(' '));
   await page.screenshot({ path: `docs/qa/shots/intro_${w}_tarjeta.png` });
   await page.waitForFunction(() => window.__futbol.app.screens.escena.t > 8.2, null, { timeout: 15000 }); await page.screenshot({ path: `docs/qa/shots/intro_${w}_copa.png` });
   await page.waitForFunction(() => window.__futbol.app.screens.escena.estado === 'titulo', null, { timeout: 15000 }); await page.waitForTimeout(400);

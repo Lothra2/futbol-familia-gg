@@ -23,35 +23,34 @@ export class Recorder {
   clip(secs: number): Snap[] { const end = this.rt; return this.frames.filter((f) => f.rt >= end - secs); }
 }
 
-/** The look of a replay on TV: the cinema bars close in, a warm tint, thin scan lines, and in the letters of the game a badge that blinks and how to skip it. */
+/** The look of a replay on TV: the cinema bars close in, the corners of the viewfinder of the camera, and in the letters of the game a badge that
+ *  blinks and how to skip it. Nothing goes over the picture: it has the same colours and the same clean pixels as the match. */
 export class ReplayOverlay {
   private g: Phaser.GameObjects.Graphics;
-  private tint: Phaser.GameObjects.Rectangle;
   private tag: Phaser.GameObjects.Image;
   private hint: Phaser.GameObjects.Image;
   constructor(scene: Phaser.Scene) {
     const rotulo = (key: string, txt: string, L: Letra, ox: number): Phaser.GameObjects.Image => { if (!scene.textures.exists(key)) scene.textures.addCanvas(key, letrero(txt, L)); return scene.add.image(0, 0, key).setOrigin(ox, 0.5).setDepth(5301).setScrollFactor(0).setVisible(false); };
-    this.tint = scene.add.rectangle(0, 0, 10, 10, 0xffe2b0).setOrigin(0, 0).setDepth(5290).setScrollFactor(0).setBlendMode(Phaser.BlendModes.MULTIPLY).setVisible(false);
     this.g = scene.add.graphics().setDepth(5300).setScrollFactor(0).setVisible(false);
     this.tag = rotulo('rep_tag', 'REPETICIÓN', { k: 1, bandas: [0xffffff, 0xffffff, 0xffc9d2], tinta: 1, sombra: 1, inclina: 0.16 }, 0);
     this.hint = rotulo('rep_hint', 'TOCA PARA SALTAR', { k: 1, bandas: [0xffffff, 0xd8caf0, 0xb8a4e0], tinta: 1, sombra: 0, inclina: 0 }, 1);
   }
-  show(on: boolean): void { this.g.setVisible(on); this.tint.setVisible(on); this.tag.setVisible(on); this.hint.setVisible(on); if (!on) this.g.clear(); }
+  show(on: boolean): void { this.g.setVisible(on); this.tag.setVisible(on); this.hint.setVisible(on); if (!on) this.g.clear(); }
   /** `t`: seconds since it began. */
   draw(W: number, H: number, t: number): void {
     const g = this.g; g.clear();
-    this.tint.setSize(W, H);
     const u = Math.min(1, t / 0.16), alto = Math.max(18, Math.round(H * 0.075)), bar = Math.round(alto * (1 - (1 - u) ** 2));
     g.fillStyle(0x080410, 1).fillRect(0, 0, W, bar).fillRect(0, H - bar, W, bar);
     g.fillStyle(0xff5e7e, 1).fillRect(0, bar, W, 2).fillRect(0, H - bar - 2, W, 2);
-    for (let y = bar + 1; y < H - bar; y += 3) { g.fillStyle(0x000000, 0.07).fillRect(0, y, W, 1); }
-    for (let i = 0; i < 4; i++) { g.fillStyle(0x000000, 0.14 - i * 0.03); const e = 6 + i * 8; g.fillRect(0, bar, W, e).fillRect(0, H - bar - e, W, e).fillRect(0, bar, e, H).fillRect(W - e, bar, e, H); }
+    // the four corners of the viewfinder: they close in with the bars (far enough from the sides for the pause button not to be over one of them)
+    const e = bar + 8 + Math.round((1 - u) * 14), l = 14, m = Math.round(W * 0.09);
+    for (const [col, d] of [[0x080410, 1], [0xffffff, 0]] as const) { g.fillStyle(col, 1); for (const [x, y, sx1, sy1] of [[m, e, 1, 1], [W - m, e, -1, 1], [m, H - e, 1, -1], [W - m, H - e, -1, -1]]) g.fillRect(Math.min(x, x + sx1 * l) + d, Math.min(y, y + sy1 * 2) + d, l, 2).fillRect(Math.min(x, x + sx1 * 2) + d, Math.min(y, y + sy1 * l) + d, 2, l); }
     // the red light of the camera, square like everything else
     const cy = Math.round(bar - alto / 2); if (Math.floor(t * 2) % 2 === 0) { g.fillStyle(0x2a1b3d, 1).fillRect(10, cy - 4, 12, 8).fillRect(12, cy - 6, 8, 12); g.fillStyle(0xff3b3b, 1).fillRect(11, cy - 3, 10, 6).fillRect(13, cy - 5, 6, 10); g.fillStyle(0xffb0b0, 1).fillRect(13, cy - 3, 2, 2); }
     this.tag.setPosition(25, cy);
     this.hint.setPosition(W - 8, H - cy);
   }
-  destroy(): void { this.g.destroy(); this.tint.destroy(); this.tag.destroy(); this.hint.destroy(); }
+  destroy(): void { this.g.destroy(); this.tag.destroy(); this.hint.destroy(); }
 }
 
 /** The moment `u` of the way between two snapshots: at half speed the recording alone would show every picture twice. Who jumps (a cut) does not slide. */

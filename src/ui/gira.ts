@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { centro, cuadros } from '../core/layout';
 import { ORO, TINTA, actor, balon, caja, chispas, clamp01, css, cual, entra, escribe, estallido, lerp, poligono, pon, pose, rayos, sale, sombra, talla, tramo, azar, type Actor } from './lienzo';
 
 /** What is seen while the device is upright: a phone (or a tablet) that lies down by itself, over and over, with a match that wakes up inside it
@@ -22,8 +23,8 @@ export class Gira {
     else if (!on && this.raf) { cancelAnimationFrame(this.raf); this.raf = 0; }
   }
   private ajusta(): void {
-    const d = window.devicePixelRatio || 1, w = Math.max(1, Math.floor(window.innerWidth * d)), h = Math.max(1, Math.floor(window.innerHeight * d)), s = Math.max(1, Math.min(Math.floor(w / 180), Math.floor(h / 330))), W = Math.ceil(w / s), H = Math.ceil(h / s);
-    if (W !== this.W || H !== this.H) { this.W = this.cv.width = W; this.H = this.cv.height = H; } this.cv.style.width = `${(W * s) / d}px`; this.cv.style.height = `${(H * s) / d}px`; this.c.imageSmoothingEnabled = false;
+    const d = window.devicePixelRatio || 1, iw = window.innerWidth, ih = window.innerHeight, s = Math.max(1, Math.min(Math.floor(Math.ceil(iw * d - 0.01) / 180), Math.floor(Math.ceil(ih * d - 0.01) / 330))), W = cuadros(iw, s / d), H = cuadros(ih, s / d), a = (W * s) / d, b = (H * s) / d;
+    if (W !== this.W || H !== this.H) { this.W = this.cv.width = W; this.H = this.cv.height = H; } this.cv.style.width = `${a}px`; this.cv.style.height = `${b}px`; this.cv.style.left = `${centro(iw, a, d)}px`; this.cv.style.top = `${centro(ih, b, d)}px`; this.c.imageSmoothingEnabled = false;
   }
   private quien(id: string): Actor | null { try { return actor(this.game, id); } catch { return null; } }
   private cuadro = (now: number): void => {
@@ -76,10 +77,10 @@ export class Gira {
     caja(c, '#2a5bd7', 0, hz - 4, W, 4); for (let i = 0; i * 12 < W + 12; i++) caja(c, i % 2 ? '#3aa84f' : '#46b85c', i * 12, hz, 12, H); caja(c, '#ffffff', 0, hz, W, 1);
     // the goal
     c.fillStyle = 'rgba(255,255,255,.45)'; for (let x = W - 15; x < W; x += 3) c.fillRect(x, hz - 9, 1, F - hz + 7); for (let y = hz - 9; y < F - 2; y += 3) c.fillRect(W - 15, y, 15, 1); caja(c, '#ffffff', W - 17, hz - 11, 2, F - hz + 11); caja(c, '#ffffff', W - 17, hz - 11, 17, 2);
-    const A = this.quien('juandi'), pega = 0.62, corre = tramo(k, 0, pega), x = lerp(16, W * 0.42, corre), vuela = tramo(k, pega, pega + 0.17), gol = k > pega + 0.17, bx = vuela > 0 ? lerp(x + 15, W - 7, vuela) : x + 15 + Math.sin(k * 20) * 2, by = F - 5 - Math.sin(vuela * Math.PI * 0.55) * 15 + (gol ? Math.min(12, (k - pega - 0.17) * 60) : 0);
+    const A = this.quien('juandi'), pega = 0.62, corre = tramo(k, 0, pega), x = lerp(12, W * 0.24, corre), vuela = tramo(k, pega, pega + 0.17), gol = k > pega + 0.17, bx = vuela > 0 ? lerp(x + 15, W - 7, vuela) : x + 15 + Math.sin(k * 20) * 2, by = F - 5 - Math.sin(vuela * Math.PI * 0.55) * 15 + (gol ? Math.min(12, (k - pega - 0.17) * 60) : 0);
     if (A) { const m = k >= pega && k < pega + 0.4 ? cual(A, 'shot_hard_right', 'shot_right') : gol ? cual(A, 'celebrate_down') : v ? cual(A, 'run_right') : cual(A, 'idle_right'), p = k >= pega && k < pega + 0.4 ? Math.min(m.frames - 1, 3 + Math.floor((k - pega) * 14)) : pose(m, t); sombra(c, x, F + 1, 9, 1, 0.4); pon(c, A, m, p, x, F + 1 - (gol && k > pega + 0.4 ? Math.abs(Math.sin(k * 9)) * 4 : 0), 1); }
     if (vuela > 0 && vuela < 1) poligono(c, [bx, by - 4, bx, by + 4, bx - 34, by + 6], css(0xffe45c, 0.85)); balon(c, bx, by, 4, 1, k * 14);
-    if (gol) { const z = k - pega - 0.17; chispas(c, z, { n: 20, x: W - 9, y: hz + 10, v: [30, 130], ang: [0.35, 0.95], g: 120, dur: 0.7, cols: [0xffffff, 0xffe45c], s: 3 }); escribe(c, '¡GOL!', { k: 2, bandas: ORO, tinta: 2, borde: 1, sombra: 1, inclina: 0.18 }, W * 0.5, H * 0.32, 0, z < 0.05 ? 1.6 : z < 0.1 ? 1.2 : 1); }
+    if (gol) { const z = k - pega - 0.17; chispas(c, z, { n: 20, x: W - 9, y: hz + 10, v: [30, 130], ang: [0.35, 0.95], g: 120, dur: 0.7, cols: [0xffffff, 0xffe45c], s: 3 }); escribe(c, '¡GOL!', { k: 2, bandas: ORO, tinta: 2, borde: 1, sombra: 1, inclina: 0.18 }, W * 0.66, H * 0.5, 0, z < 0.05 ? 1.6 : z < 0.1 ? 1.2 : 1); }
     // asleep
     if (!v) { c.fillStyle = 'rgba(11,7,36,.62)'; c.fillRect(0, 0, W, H); }
   }

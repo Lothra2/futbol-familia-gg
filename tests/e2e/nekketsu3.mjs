@@ -1,12 +1,14 @@
 // The Nekketsu of the eleventh round: the celebration of a goal is played (the buttons are gestures and SEGUIR goes on), the captain never
 // changes player and orders his mates about, la palomita, and the VS screen with the trip of the plane and the crests of the teams.
 // Shots in docs/qa/shots/nk3_*.png.
-import { startPreview, launch, openGame } from './lib.mjs';
+import { startPreview, launch, openGame, sucios } from './lib.mjs';
 const srv = await startPreview();
 const b = await launch();
 let bad = 0;
 const ok = (name, cond, extra = '') => { console.log(cond ? 'PASS' : 'FAIL', name, extra); if (!cond) bad++; };
 const key = async (page, k, ms = 70) => { await page.keyboard.down(k); await page.waitForTimeout(ms); await page.keyboard.up(k); };
+/** A picture while the match waits: how long it takes depends on the machine, and a party that nobody plays ends by itself. */
+const foto = async (page, path) => { await page.evaluate(() => { window.__futbol.scene.scene.pause(); }); await page.screenshot({ path }); await page.evaluate(() => { window.__futbol.scene.scene.resume(); }); };
 const PHONE = { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
 const me = (page) => page.evaluate(() => { const m = window.__futbol.match, p = m.players.find((q) => q.humanSlot === 0); return { id: p.id, char: p.charId, x: p.x, y: p.y, z: p.z, state: p.state, move: p.cele?.move ?? null, free: !!p.cele?.free, phase: m.phase, phaseT: m.phaseT, owner: m.ball.owner }; });
 /** The player of the person scores right now. */
@@ -25,7 +27,7 @@ const score = (page) => page.evaluate(() => {
   // (if the press catches him in the air of his own jump, the gesture waits for the landing)
   await key(page, 'KeyJ', 90); await page.waitForFunction(() => { const q = window.__futbol.match.players.find((r) => r.humanSlot === 0); return q.cele?.move === 'pump' && q.z > 2; }, null, { timeout: 2500, polling: 'raf' }).catch(() => {});
   const a = await me(page); ok('celebración: Tiro salta con el puño', a.move === 'pump' && a.free && a.z > 0, JSON.stringify(a));
-  await page.screenshot({ path: 'docs/qa/shots/nk3_celebra_salto.png' });
+  await foto(page, 'docs/qa/shots/nk3_celebra_salto.png');
   await page.waitForFunction(() => { const p = window.__futbol.match.players.find((q) => q.humanSlot === 0); return p.z <= 0; });
   await key(page, 'KeyK'); await page.waitForTimeout(250);
   const w = await me(page); ok('celebración: Pase saluda', w.move === 'wave', JSON.stringify(w));
@@ -33,7 +35,7 @@ const score = (page) => page.evaluate(() => {
   // (he jumps by himself when nobody touches anything: then the pose waits for the landing)
   await key(page, 'KeyI'); await page.waitForFunction(() => window.__futbol.match.players.find((q) => q.humanSlot === 0).cele?.move === 'burla', null, { timeout: 2500, polling: 'raf' }).catch(() => {}); await page.waitForTimeout(120);
   const p3 = await me(page); ok('celebración: Especial posa a la cámara', p3.move === 'burla', JSON.stringify(p3));
-  await page.screenshot({ path: 'docs/qa/shots/nk3_celebra_pose.png' });
+  await foto(page, 'docs/qa/shots/nk3_celebra_pose.png');
   await page.waitForTimeout(700);
   const x0 = (await me(page)).x;
   await page.keyboard.down('KeyA'); await page.waitForTimeout(600); await page.keyboard.up('KeyA');
@@ -50,9 +52,18 @@ const score = (page) => page.evaluate(() => {
 // 1b. the goal of Nintendo World Cup: everybody shouts with his arms up where he stands, the beaten keeper lies flat, the camera goes to the
 // scorer, and then the picture cuts to the scoreboard in the stand with the scorer jumping in front of it
 {
-  const { page, errors, ctx } = await openGame(b, srv.url, 'mode=quick&half=60&seed=5&controls=full&cine=full', PHONE);
+  const { page, errors, ctx } = await openGame(b, srv.url, 'mode=quick&half=60&seed=5&controls=full&cine=full', { ...PHONE, deviceScaleFactor: 3 });   // (the real density of that phone: the size of the squares depends on it)
   await page.waitForFunction(() => window.__futbol?.match?.phase === 'play', null, { timeout: 20000 });
+  // (every picture of the flash is looked at: it is the solid star of view/Corte.ts, and nothing half transparent covers the page nor the camera fades)
+  await page.evaluate(() => { const V = window.__velos = { estrella: 0, malos: new Set(), n: 0 }, mira = () => {
+    const s = window.__futbol.scene, c = s.cameras.main; if (s.corte?.activo) V.estrella++; if (c.fadeEffect.isRunning || c.flashEffect.isRunning) V.malos.add('la cámara se funde');
+    for (const e of document.querySelectorAll('body *')) { const r = e.getBoundingClientRect(); if (r.width < innerWidth * 0.8 || r.height < innerHeight * 0.8) continue; const q = getComputedStyle(e), o = Number(q.opacity); if (q.visibility !== 'hidden' && o > 0.02 && o < 0.98) V.malos.add(`${e.id || e.className} ${o}`); }
+    if (++V.n < 240) requestAnimationFrame(mira); }; requestAnimationFrame(mira); });
   await score(page);
+  // the strip with the giant goes over the dark corners of the picture, the light of the hour and the rain: nothing is drawn on his face
+  const cinta = await page.waitForFunction(() => { const L = window.__futbol.scene.children.list, f = L.find((o) => o.texture?.key === 'franja' && o.visible); return f ? { va: f.depth, encima: L.filter((o) => o.visible && o.alpha > 0 && o.depth > f.depth + 4).map((o) => `${o.texture?.key ?? o.type} ${o.depth}`) } : null; }, null, { polling: 'raf', timeout: 8000 }).then((q) => q.jsonValue());
+  ok('gol: nada se dibuja encima del gigante de la cinta', cinta.encima.length === 0, JSON.stringify(cinta));
+  await page.waitForTimeout(500); const velos = await page.evaluate(() => ({ estrella: window.__velos.estrella, malos: [...window.__velos.malos] })); ok('gol: el destello es una estrella sólida y ningún velo lava la foto', velos.estrella > 0 && velos.malos.length === 0, JSON.stringify(velos));
   await page.waitForFunction(() => window.__futbol.match.phase === 'goal' && window.__futbol.match.phaseT > 1.2, null, { polling: 'raf' });
   const g = await page.evaluate(() => { const m = window.__futbol.match, sc = window.__futbol.scene, star = m.players.find((q) => q.cele?.role === 'star'); return { moves: m.players.filter((q) => q.team === 0 && q.role !== 'gk').map((q) => q.cele?.move), front: m.players.filter((q) => q.team === 0 && q.role !== 'gk').every((q) => q.dirY === 1), sad: m.players.filter((q) => q.team === 1).every((q) => q.state === 'sad'), camToStar: Math.abs(sc.cameras.main.midPoint.x - star.x) < Math.abs(sc.cameras.main.midPoint.x - m.ball.x) }; });
   ok('gol: todos los de la familia gritan con los brazos arriba, de frente y en su sitio', g.moves.every((v) => v === 'banzai') && g.front && g.sad, JSON.stringify(g));
@@ -61,6 +72,9 @@ const score = (page) => page.evaluate(() => {
   await page.waitForTimeout(500);
   const ficha = await page.evaluate(() => { const el = document.getElementById('marcador'), c = el.querySelector('canvas'), r = c.getBoundingClientRect(), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let blue = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 2] > d[i] + 40) blue++; return { fase: el.dataset.fase, dice: el.textContent, todo: r.x <= 0 && r.right >= innerWidth - 1 && r.y <= 0 && r.bottom >= innerHeight - 1, azul: blue / (d.length / 4) }; });
   ok('marcador: primero la cara gigante de quien anotó, a pantalla completa y con el color de su equipo', ficha.fase === 'cartel' && ficha.todo && ficha.azul > 0.4 && /^Gol de .+Familia GG 1, .+ 0\.$/.test(ficha.dice), JSON.stringify(ficha));
+  // (the giant is made of big squares of the colours of his sheet: any smoothing would leave hundreds of colours in between)
+  const pz = await page.evaluate(() => { const c = document.querySelector('#marcador canvas'), d = new Uint32Array(c.getContext('2d').getImageData(0, 0, c.width, c.height).data.buffer); return new Set(d).size; }), lz = await sucios(page, '#marcador canvas');
+  ok('marcador: la cara gigante es de cuadros limpios, ni un color mezclado', pz < 90 && lz.k === 5 && lz.n > 100000 && lz.mal === 0, `${pz} colores ${JSON.stringify(lz)}`);
   await page.screenshot({ path: 'docs/qa/shots/nk3_marcador_nombre.png' });
   await page.waitForFunction(() => document.getElementById('marcador')?.dataset.fase === 'fiesta', null, { timeout: 8000 });
   await page.waitForTimeout(500);
@@ -157,7 +171,41 @@ for (const [w, h] of [[844, 390], [1280, 720]]) {
   await ctx.close();
 }
 
-// 5. the captain is chosen in the quick match and remembered
+// 5. the word of the strip never gets into the face of whoever does it (Thor has a long snout) nor out of the screen, whatever it says
+for (const [ap, o] of [['teléfono', PHONE], ['iPad', { viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }]]) {
+  const { page, errors, ctx } = await openGame(b, srv.url, 'mode=quick&autoplay=quieto&half=60&seed=5&intro=off&rival=dragon', o);
+  await page.waitForFunction(() => window.__futbol?.match?.phase === 'play', null, { timeout: 20000 });
+  const r = await page.evaluate((T) => {
+    const S = window.__futbol.scene, F = S.franja, W = S.scale.width, malos = []; let n = 0; S.scene.pause();
+    for (const v of S.views) for (const titulo of T) {
+      const s = v.p.team ? -1 : 1; F.sale({ hoja: v.sheet(), meta: v.meta, clave: v.sprite.texture.key, gesto: 'grito', titulo, sub: v.p.name, col: 0x2a90ff, dir: s, dur: 0.95, cabeza: 150, pies: 190, sitio: 40 }); F.update(0.25);
+      // (his name goes centred under his face: that is where he is)
+      for (let i = 0; i < 11; i++) { F.update(0.05); const x = F.nombre.x + F.nombre.width / 2; for (const l of F.lineas) if (l.visible) { n++; const aire = s > 0 ? l.x - x - F.frente : x - F.frente - l.x - l.width; if (aire < 0 || l.x < 0 || l.x + l.width > W) malos.push(`${v.p.name} ${titulo} ${Math.round(aire)} ${l.x}-${l.x + l.width}/${W}`); } }
+      F.quita();
+    }
+    // (and the small words of the pitch are never left under the band: its real foot is read from its own picture)
+    let bajo = 0; const tapadas = [], cam = S.cameras.main, limpia = () => { for (const o of S.pows) { S.tweens.killTweensOf(o); o.setVisible(false); } }, y0 = S.cam.y;
+    for (const s of [1, -1]) for (const dy of [0, 40, 80, 120]) {
+      const v = S.views.find((q) => (q.p.team === 0) === (s > 0)); S.cam.y = y0 + dy; S.applyCamera(); cam.preRender();
+      F.sale({ hoja: v.sheet(), meta: v.meta, clave: v.sprite.texture.key, gesto: 'grito', titulo: '¡CAÑONAZO!', sub: v.p.name, col: 0x2a90ff, dir: s, dur: 0.95, cabeza: 150, pies: 190, sitio: 40 }); F.update(0.3); if (F.modo === 'pie') { F.quita(); continue; }
+      const c = S.textures.get('franja').getSourceImage(), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, g = F.dibujo.scaleX, pie = (x) => { for (let y = c.height - 1; y >= 0; y--) if (d[(y * c.width + x) * 4 + 3]) return F.dibujo.y + (y + 1) * g; return 0; };
+      for (const q of S.views) for (const palabra of ['¡PUM!', '¡DOBLE!', '¡A SU PANA!']) {
+        limpia(); S.pow(q.p.x, q.p.y, palabra, '#ffffff', 0, q.p.id); const t = S.pows.find((o) => o.visible); if (!t) continue;
+        // (it still goes up 16 px)
+        const x = t.x - cam.worldView.x, arriba = t.y - 16 - t.height - cam.worldView.y; let foot = 0; for (let i = Math.max(0, Math.floor((x - t.width / 2) / g)); i <= Math.min(c.width - 1, Math.ceil((x + t.width / 2) / g)); i++) foot = Math.max(foot, pie(i));
+        bajo++; if (arriba < foot) tapadas.push(`${q.p.name} ${palabra} ${Math.round(arriba)} < ${Math.round(foot)}`);
+      }
+      F.quita(); limpia();
+    }
+    return { n, malos: [...new Set(malos)].slice(0, 6), bajo, tapadas: tapadas.slice(0, 6) };
+  }, ['¡BALÓN BURBUJA!', '¡CARRERA LOCA!', '¡CAÑONAZO!', '¡ESTRELLAS GUÍA!', '¡RAYO 21!', '¡TIRO ARCOÍRIS!', '¡LLAMARADA!', '¡OLA GIGANTE!', '¡PICADA DEL VIENTO!', '¡REMOLINO DE HOJAS!', '¡DEVUELTA!', '¡DEVUELTA X2!', '¡PODER DOBLE!', '¡CORTADO!', '¡GOOOL!']);
+  ok(`${ap}: la palabra de la cinta no se mete en la cara ni se sale de la pantalla`, r.n > 1500 && r.malos.length === 0, JSON.stringify(r));
+  ok(`${ap}: las palabras de los golpes nunca quedan debajo de la cinta`, r.bajo > 60 && r.tapadas.length === 0, JSON.stringify({ palabras: r.bajo, tapadas: r.tapadas }));
+  ok(`${ap}: cintas sin errores`, errors.length === 0, errors.join('|'));
+  await ctx.close();
+}
+
+// 6. the captain is chosen in the quick match and remembered
 {
   const { page, errors, ctx } = await openGame(b, srv.url, 'menu=main', PHONE);
   await page.waitForSelector('#s-main'); await page.click('#s-main [data-act=quick]'); await page.waitForSelector('#s-quick');

@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { services } from '../app/services';
 import { Apertura, TIEMPOS } from './apertura';
 import { Portada, type Dentro, type Llegada } from './portada';
-import { Lienzo, escribe, mideUi, olvidaGente } from './lienzo';
+import { Lienzo, escribe, mideUi, olvidaGente, trama } from './lienzo';
 import { Vivos } from './vivos';
 
 /** What is alive behind the screens: the opening the first time (it waits for a touch, because without one there is no sound), the title with the
@@ -83,7 +83,7 @@ export class Escena {
       if (w0 !== this.li.px * W + H) { this.pxs(); this.mideDentro(); } else if (++this.n % 20 === 2) this.mideDentro();   // (the letters may come in late)
       this.portada.dentro(c, this.t, Z); this.vivos.pinta(this.reloj);
     } else if (this.estado === 'espera') {
-      this.apertura!.caida(c, -1000 + this.t, W, H); const a = ((this.t - 0.5) * 0.9) % 1; if (this.t < 0.5) { c.fillStyle = `rgba(7,6,15,${1 - this.t * 2})`; c.fillRect(0, 0, W, H); } else if (a < 0.72) escribe(c, 'TOCA PARA EMPEZAR', { k: 2, bandas: [0xffffff, 0xfff3a0, 0xffd447], tinta: 0, sombra: 0, inclina: 0 }, W / 2, H * 0.24);
+      this.apertura!.caida(c, -1000 + this.t, W, H); const a = ((this.t - 0.5) * 0.9) % 1; if (this.t < 0.5) trama(c, 0x07060f, 1 - this.t * 2, 0, 0, W, H); else if (a < 0.72) escribe(c, 'TOCA PARA EMPEZAR', { k: 2, bandas: [0xffffff, 0xfff3a0, 0xffd447], tinta: 0, sombra: 0, inclina: 0 }, W / 2, H * 0.24);
     } else if (this.estado === 'apertura') {
       // the picture follows the clock of the music
       const r = services.audio?.reloj?.() ?? null; if (r !== null && this.t < TIEMPOS.fin) this.t = Math.abs(r - this.t) > 0.3 ? Math.max(0, r) : this.t + (r - this.t) * 0.12;

@@ -1,9 +1,11 @@
 import type Phaser from 'phaser';
 import { asset } from '../asset';
 import { FORMATIONS, MID, type FormationId } from '../core/field';
+import { cuadros } from '../core/layout';
 import { KINGDOMS, type Kingdom, type KingdomId } from '../data/kingdoms';
 import { WORLDS } from '../view/worlds';
-import { LADOS, ORO, actor, aire, azar, balon, caja, cara, chispas, clamp01, cual, css, entra, escribe, estallido, foto, lerp, lista, mezcla, mideUi, planta, poligono, pon, pose, sale, silueta, sombra, trama, velo, type Actor, type C } from './lienzo';
+import { chicas, pintaBase, pintaBoton, pintaPalanca, type Estado } from './botones';
+import { LADOS, ORO, TINTA, actor, azar, balon, caja, cara, chispas, clamp01, conGrano, css, cual, destello, entra, escribe, estallido, foto, granoDeGigante, lerp, lista, mezcla, mideUi, planta, poligono, pon, pose, poster, sale, silueta, sombra, trama, velo, type Actor, type C } from './lienzo';
 
 /** The little living pictures inside the boxes of a screen: the postcards of the kingdoms, the board of the team, the portraits and the shelf of the
  *  Vitrina, what there is to practise. A screen says which goes where with `<i class="vivo" data-v="postal:dragon:sel"></i>`. Here each one gets a
@@ -22,6 +24,16 @@ export function puestos(form: FormationId, W: number, H: number): [number, numbe
   return FORMATIONS[form].map((s) => [Math.round(15 + ((s.x - 16) / 404) * (W - 34)), s.y < MID - 30 ? ARRIBA : s.y > MID + 30 ? H - ABAJO : Math.round((ARRIBA + H - ABAJO) / 2)]);
 }
 
+/** A picture at half its size without mixing its colours. */
+function aMitad(im: HTMLImageElement): HTMLCanvasElement {
+  const w = im.naturalWidth, h = im.naturalHeight, W = w >> 1, H = h >> 1, a = document.createElement('canvas'), o = document.createElement('canvas'); a.width = w; a.height = h; o.width = W; o.height = H;
+  const x = a.getContext('2d', { willReadFrequently: true })!; x.drawImage(im, 0, 0); const s = x.getImageData(0, 0, w, h).data, y = o.getContext('2d')!, r = y.createImageData(W, H), d = r.data;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const p = [0, 4, w * 4, w * 4 + 4].map((q) => (j * 2 * w + i * 2) * 4 + q), lejos = p.map((q) => p.reduce((n, z) => n + Math.abs(s[q] - s[z]) + Math.abs(s[q + 1] - s[z + 1]) + Math.abs(s[q + 2] - s[z + 2]), 0)), q = p[lejos.indexOf(Math.min(...lejos))]; d.set(s.subarray(q, q + 4), (j * W + i) * 4);
+  }
+  y.putImageData(r, 0, 0); return o;
+}
+
 export class Vivos {
   private lista: Vivo[] = []; private px = 0; private hist = new Map<string, [string, number]>(); private corre = new Map<string, { de: [number, number]; a: [number, number]; t0: number; dur: number }>();
   private vistas = new Map<string, HTMLCanvasElement>(); private suelos = new Map<string, HTMLCanvasElement>(); private fotos = new Map<string, HTMLImageElement>();
@@ -35,7 +47,7 @@ export class Vivos {
   mide(px: number): void {
     this.px = px;
     for (const v of this.lista) {
-      const W = Math.max(1, Math.ceil(v.el.clientWidth / px - 0.02)), H = Math.max(1, Math.ceil(v.el.clientHeight / px - 0.02));
+      const r = v.el.getBoundingClientRect(), W = cuadros(r.width - 0.02 * px, px), H = cuadros(r.height - 0.02 * px, px);
       if (W !== v.W || H !== v.H) { v.W = v.cv.width = W; v.H = v.cv.height = H; v.c.imageSmoothingEnabled = false; }
       v.cv.style.width = `${W * px}px`; v.cv.style.height = `${H * px}px`;
       // the buttons of the board go where the feet are
@@ -55,10 +67,11 @@ export class Vivos {
   private imagen(ruta: string): HTMLImageElement { let i = this.fotos.get(ruta); if (!i) { i = foto(asset(ruta)); this.fotos.set(ruta, i); } return i; }
 
   // ---------------------------------------------------------------- the kingdoms
-  /** The landscape of a kingdom at half its size. */
+  /** The landscape of a kingdom at half its size: of every four pixels, the one that is most like the others. No colour is mixed, so it stays as
+   *  sharp as the big one. */
   private vista(k: Kingdom): HTMLCanvasElement | null {
     let o = this.vistas.get(k.id); if (o) return o; const im = this.imagen(`assets/stadium/bg_${k.id}.png`); if (!lista(im)) return null;
-    o = document.createElement('canvas'); o.width = 640; o.height = 115; const x = o.getContext('2d')!; x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, 640, 115); this.vistas.set(k.id, o); return o;
+    o = aMitad(im); this.vistas.set(k.id, o); return o;
   }
   /** The place of a postcard: its landscape and, from row `hz`, its pitch. */
   private lugar(c: C, k: Kingdom, W: number, H: number, hz: number, t: number): void {
@@ -79,7 +92,7 @@ export class Vivos {
       if (sel) chispas(c, d, { n: 14, x: W / 2, y: y - 18 * K, v: [50, 150], ang: [0, 1], g: 160, dur: 0.6, cols: [0xffffff, L.l, 0xffe45c], s: 3, semilla: 4 });
     }
     if (!sel) { c.fillStyle = 'rgba(18,10,46,.34)'; c.fillRect(0, 0, W, H); }
-    if (sel && d < 0.08) { c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(0, 0, W, H); }
+    if (sel && d < 0.08) destello(c, d < 0.04 ? 0.75 : 0.5);
   }
   private reino(v: Vivo, t: number): void {
     const { c, W, H, d } = v, [, sp, est] = v.a, k = REINO[sp], A = this.quien(`riv_${sp}_1`), hz = H - Math.max(12, Math.round(H * 0.24)), y = H - (H < 50 ? 3 : 6), L = LADOS[k.id], hecho = est === 'done', ya = est === 'cur', K = Math.max(1, Math.min(3, Math.floor(W / (hecho ? 52 : 30)), Math.floor((H - 6) / 42)));
@@ -96,13 +109,13 @@ export class Vivos {
     } else {
       const m = cual(A, 'idle_down'); sombra(c, W / 2, y, 12 * K, 2 * K, 0.4); silueta(c, A, m, 0, W / 2, y, K, 0x1a1a4a); c.fillStyle = 'rgba(12,10,46,.62)'; c.fillRect(0, 0, W, H); velo(c, 0x0b0724, 0, W, 0, H, 0.4, 4); escribe(c, '?', { k: 2, bandas: [0x8f7fe0, 0x6a55b8, 0x4a3598], tinta: 1, sombra: 0, inclina: 0 }, W / 2, y - 24 * K);
     }
-    if (d < 0.08) { c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(0, 0, W, H); }
+    if (d < 0.08) destello(c, d < 0.04 ? 0.75 : 0.5);
   }
   /** `rival:<species>`: the face of the captain of the other team, giant, on the colour of his kingdom. */
   private rival(v: Vivo, t: number): void {
-    const { c, W, H } = v, [, sp] = v.a, k = REINO[sp], A = this.quien(`riv_${sp}_1`), L = LADOS[k.id], K = Math.max(2, Math.min(4, Math.floor(H / 26))) as 2 | 3 | 4;
-    caja(c, css(L.c), 0, 0, W, H); for (let i = -1; i < W / 18 + 2; i++) { const X = i * 18 - ((t * 14) % 18); poligono(c, [X, 0, X + 8, 0, X + 8 - H * 0.4, H, X - H * 0.4, H], css(L.d, 0.35)); } aire(c, t, 3, H - 3, 260, 8, css(0xffffff, 0.35), 30, 1);
-    if (A) { const g = (['furia', 'risa', 'furia', 'grito'] as const)[Math.floor(t / 1.7) % 4], o = cara(A, g, K, 27); planta(c, o, W / 2 + 4 * K, H + 2 + (Math.floor(t * 5) % 2), true); }   // (they look to our left)
+    const { c, W, H } = v, [, sp] = v.a, k = REINO[sp], A = this.quien(`riv_${sp}_1`), L = LADOS[k.id], K = Math.max(2, Math.min(4, Math.floor(H / 26)));
+    conGrano(granoDeGigante(K), () => poster(c, { col: L, x: 0, w: W, y0: 0, y1: H, cx: W / 2, cy: H * 0.5, r: Math.max(W, H) * 0.62, n: 12, giro: t * 0.35, fase: t * 22, dir: -1, ancho: 9, desde: H * 0.8 }));
+    if (A) { const g = (['furia', 'risa', 'furia', 'grito'] as const)[Math.floor(t / 1.7) % 4], o = cara(A, g, 27); planta(c, o, W / 2 + 4 * K, H + 2 + (Math.floor(t * 5) % 2), true, K); }   // (they look to our left)
   }
 
   // ---------------------------------------------------------------- the team
@@ -183,7 +196,7 @@ export class Vivos {
   /** `reto:todo:<sel | >`: two of the family pass the ball and Thor goes after it. */
   private reto(v: Vivo, t: number): void {
     const { c, W, H, d } = v, [, que, est] = v.a, sel = est === 'sel'; if (que === 'penal') this.penal(c, W, H, t); else this.rondo(c, W, H, t);
-    if (!sel) { c.fillStyle = 'rgba(18,10,46,.42)'; c.fillRect(0, 0, W, H); } else if (d < 0.08) { c.fillStyle = 'rgba(255,255,255,.5)'; c.fillRect(0, 0, W, H); }
+    if (!sel) { c.fillStyle = 'rgba(18,10,46,.42)'; c.fillRect(0, 0, W, H); } else if (d < 0.08) destello(c, d < 0.04 ? 0.75 : 0.5);
   }
   private rondo(c: C, W: number, H: number, t: number): void {
     const hz = Math.round(H * 0.42), K = Math.max(1, Math.min(2, Math.floor((H - 8) / 44))), y = H - 7, S = this.quien('sophie'), B = this.quien('alana'), T = this.quien('thor'), x0 = 16 * K, x1 = W - 16 * K, u = t * 0.7, n = Math.floor(u), w = u - n, ida = n % 2 === 0; this.lugar(c, KINGDOMS[0], W, H, hz, t);
@@ -226,6 +239,49 @@ export class Vivos {
     chispas(c, t % 2.2, { n: 40, x: W / 2, y: -6, v: [20, 150], ang: [0.02, 0.48], g: 60, dur: 2.2, cols: [0xffe45c, 0xff5e8a, 0x5ddb43, 0x4cc9e8, 0xffffff], s: 3, semilla: Math.floor(t / 2.2), f: 'papel' });
   }
   /** `paso:<move | shoot | pass | jump | super | special | lances>`: how each thing of the first match looks when somebody does it. */
+  private hojas = new Map<string, HTMLCanvasElement>();
+  /** A painted button, kept. */
+  private hoja(key: string, f: () => { M: number; d: Uint8ClampedArray<ArrayBuffer> }): HTMLCanvasElement {
+    let o = this.hojas.get(key); if (!o) { const { M, d } = f(); o = document.createElement('canvas'); o.width = o.height = M; o.getContext('2d')!.putImageData(new ImageData(d, M, M), 0, 0); this.hojas.set(key, o); } return o;
+  }
+  /** `tactil:<full | easy>:<focus>`: a phone held sideways, with the buttons of the match on it and somebody who does what each one says. Without a focus
+   *  they take turns. In a box that is too narrow it sticks out at the side where nothing happens. */
+  private tactil(v: Vivo, t: number): void {
+    const { c, W, H, a: [, modo, foco] } = v, facil = modo === 'easy', ph = foco ? 104 : Math.min(H, 114), pw = Math.max(Math.min(W, Math.round(ph * 2.1)), 206), x0 = pw <= W ? (W - pw) >> 1 : foco === 'move' ? 4 : W - pw - 4, y0 = foco ? H - ph - (foco === 'special' ? -10 : 3) : (H - ph) >> 1, S = WORLDS.bosque;
+    // what is being pressed, and since when
+    const TURNO: string[] = facil ? ['move', 'shoot', 'special'] : ['move', 'shoot', 'pass', 'jump', 'sprint', 'special'], D = 1.7, w = t % D, que = foco || TURNO[Math.floor(t / D) % TURNO.length], baja = que === 'move' || que === 'sprint' ? w < D - 0.25 : w > 0.18 && w < 0.52, u = clamp01((w - 0.24) / 0.7);
+    // the phone: its ink, the bright edge and the glass, with round corners
+    const placa = (m: number, r: number, col: string): void => { c.fillStyle = col; const h = ph - 2 * m; for (let j = 0; j < h; j++) { const q = Math.min(j, h - 1 - j), s = q < r ? r - Math.floor(Math.sqrt(r * r - (r - q - 0.5) ** 2)) : 0; c.fillRect(x0 + m + s, y0 + m + j, pw - 2 * (m + s), 1); } };
+    if (foco) { caja(c, '#0f1747', 0, 0, W, H); trama(c, 0x1d2a6e, 0.5, 0, 0, W, H); } else c.clearRect(0, 0, W, H);
+    placa(0, 9, css(TINTA)); placa(2, 7, '#ffffff'); placa(3, 6, '#a9b6dc'); placa(4, 5, css(TINTA));
+    const sx = x0 + 9, sy = y0 + 8, sw = pw - 18, sh = ph - 16, dx = sx + sw, by = sy + sh; c.save(); c.beginPath(); c.rect(sx, sy, sw, sh); c.clip();
+    const fw = Math.ceil(sw / 8); for (let i = 0; i < 8; i++) caja(c, S.stripe[i & 1], sx + i * fw, sy, fw, sh);
+    for (let i = 0; i < 90; i++) caja(c, i & 1 ? 'rgba(255,255,255,.14)' : 'rgba(10,40,20,.18)', sx + Math.floor(azar(i) * sw), sy + Math.floor(azar(i + 200) * sh), i % 3 ? 1 : 2, 1);
+    const mx = sx + (sw >> 1); caja(c, S.line, mx, sy, 1, sh); aro(c, mx, sy + (sh >> 1), 21, 17, S.line);
+    // (the score and the two bars of the powers, as in the match)
+    caja(c, '#ffffff', mx - 13, sy + 3, 27, 11); caja(c, '#000000', mx - 12, sy + 4, 25, 9); c.fillStyle = '#ffffff'; for (const [a, b] of chicas('2:1')) c.fillRect(mx - 3 + a, sy + 6 + b, 1, 1); caja(c, '#5ddb43', mx - 10, sy + 6, 4, 5); caja(c, '#ff8a2a', mx + 8, sy + 6, 3, 5);
+    for (const [x, u2, col] of [[sx + 6, 1, '#ffd447'], [dx - 46, 0.4, '#ffd447']] as const) { if (foco && x > mx) continue; caja(c, '#ffffff', x, sy + 4, 40, 7); caja(c, '#000000', x + 1, sy + 5, 38, 5); caja(c, col, x + 1, sy + 5, 38 * u2, 5); }
+    // whoever obeys, with the ball
+    const A = this.quien('juandi'), X = sx + 78, Y = by - 5 - Math.max(0, Math.round((sh - 72) / 3)), corre = que === 'move' || que === 'sprint', ang = t * 2.4, ida = que === 'move' && Math.cos(ang) < 0 ? -1 : 1, alto = que === 'jump' ? Math.sin(u * Math.PI) * 17 : 0;
+    if (A && !foco) {
+      const patea = que === 'shoot' || que === 'pass' || que === 'special', va = patea ? clamp01((w - 0.5) / (que === 'pass' ? 0.7 : 0.4)) : 0, m = corre && baja ? cual(A, 'run_right') : que === 'jump' && u > 0 && u < 1 ? cual(A, u < 0.5 ? 'jump_rise_right' : 'jump_fall_right', 'jump_right') : patea && w > 0.18 && w < 0.95 ? cual(A, que === 'pass' ? 'pass_right' : que === 'special' ? 'power_right' : 'shot_hard_right', 'shot_right') : cual(A, 'ready_right', 'idle_right', 'idle_down');
+      const bx = va > 0 ? lerp(X + 13, dx + 30, va) : X + 13 * ida + (corre && baja ? Math.round(Math.sin(t * 11) * 2) : 0), bz = que === 'pass' ? 0 : va * 13 + alto * 0.8;
+      if (que === 'sprint' && baja) for (let i = 0; i < 5; i++) caja(c, css(0xffffff, 0.75), X - 18 - Math.floor(((t * 3.4 + azar(i)) % 1) * 22), Y - 4 - i * 7, 6 + (i % 3) * 3, 1);
+      sombra(c, bx, Y, 4, 1, 0.35); sombra(c, X, Y, Math.max(6, 11 - alto * 0.2), 2, 0.4);
+      if (que === 'special' && va > 0 && va < 1) for (let i = 0; i < 9; i++) caja(c, css([0xfff3b0, 0xffd447, 0xff8a2a][i % 3]), bx - 4 - i * 4, Y - 7 - bz + Math.round(Math.sin(t * 40 + i) * 3), 5 - (i >> 1), 5 - (i >> 1));
+      const detras = ida < 0; if (detras) balon(c, bx, Y - 5 - bz, 5, 1, t * 7 * ida);
+      pon(c, A, m, patea && w > 0.18 && w < 0.95 ? Math.min(m.frames - 1, Math.floor((w - 0.18) * 9)) : pose(m, t), X, Y - alto, ida); if (!detras) balon(c, bx, Y - 5 - bz, 5, 1, corre ? t * 7 : va * 9);
+    }
+    // the stick, and each button where the thumb has it
+    const real = (b: Estado['b'], N: number, der: number, pie: number, nombre: string): void => {
+      const suyo = que === (b === 'kick' ? 'shoot' : b), e: Estado = { b, nombre, look: suyo || !foco ? 'normal' : 'suave', tono: 0xffd447, held: suyo && baja, lleno: b === 'special' ? 1 : 0, listo: b === 'special', pide: suyo && !baja, ya: false, fase: Math.floor(t * 4) & 1 ? 1 : 0 };
+      const o = this.hoja(`${N}${Object.values(e).join()}`, () => pintaBoton(N, e)); c.drawImage(o, dx - der - (o.width >> 1), by - pie - (o.height >> 1));
+    };
+    const mira = que === 'move', bx = sx + 31, bj = by - 31, o = this.hoja(`base${mira}`, () => pintaBase(50, !mira && !!foco)), k = this.hoja('palanca', () => pintaPalanca(24, 0xffd447)), r = mira && baja ? 13 : 0;
+    c.drawImage(o, bx - 25, bj - 25); c.drawImage(k, bx - 12 + Math.round(Math.cos(ang) * r), bj - 12 + Math.round(Math.sin(ang) * r * 0.7));
+    if (facil) { real('special', 32, 24, 62, 'Especial'); real('kick', 42, 27, 24, '¡Patea!'); } else { real('sprint', 28, 56, 51, 'Correr'); real('special', 32, 21, 58, 'Especial'); real('jump', 28, 90, 17, 'Salto'); real('pass', 30, 57, 18, 'Pase'); real('shoot', 36, 21, 21, 'Tiro'); }
+    c.restore();
+  }
   private paso(v: Vivo, t: number): void {
     const { c, W, H } = v, que = v.a[1], hz = Math.round(H * 0.44), K = Math.max(1, Math.min(3, Math.floor(H / 62), Math.floor(W / 80))) as 1 | 2 | 3, y = H - 8 * K, S = this.quien('sophie'), B = this.quien('alana'); this.lugar(c, KINGDOMS[0], W, H, hz, t); if (!S || !B) return;
     const pinta = (A: Actor, anim: string[], p: number | null, x: number, dy = 0, lado = 1): void => { const m = cual(A, ...anim); sombra(c, x, y, Math.max(5, (11 - dy * 0.12) * K), 2 * K, 0.4); pon(c, A, m, p === null ? pose(m, t) : Math.max(0, Math.min(m.frames - 1, Math.floor(p))), x, y - dy, lado * K); };

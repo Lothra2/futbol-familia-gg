@@ -41,31 +41,13 @@ export function keyboardHtml(two: boolean, focus: Focus = null): string {
     <div class="extras"><span>Los dos juegan en el mismo teclado. <b class="kcap sm" style="--kc:${COL.neutral}">Esc</b> pausa.</span></div>`;
 }
 
-/** The touch screen as a phone held sideways: the stick on the left, the buttons on the right, each with a label. */
+/** The touch screen: a phone held sideways with the buttons of the match and somebody who does what each one says (ui/vivos.ts, tactil). */
 export function touchHtml(easy: boolean, focus: Focus = null): string {
-  const fd = (k: Focus): string => (focus && focus !== k ? 'faded' : '');
-  const btn = (cx: number, cy: number, r: number, color: string, icon: string, label: string, k: Focus, side: 'l' | 'r' | 't' | 'b'): string => {
-    const lx = side === 'l' ? cx - r - 6 : side === 'r' ? cx + r + 6 : cx, ly = side === 't' ? cy - r - 6 : side === 'b' ? cy + r + 15 : cy + 4, anchor = side === 'l' ? 'end' : side === 'r' ? 'start' : 'middle';
-    return `<g class="tb ${fd(k)}"><circle cx="${cx}" cy="${cy}" r="${r}" fill="#fff4de" stroke="#2a1b3d" stroke-width="3"/><svg x="${cx - r * 0.55}" y="${cy - r * 0.55}" width="${r * 1.1}" height="${r * 1.1}" viewBox="0 0 24 24">${icon}</svg>
-      <text x="${lx}" y="${ly}" text-anchor="${anchor}" fill="${color}" class="lb">${label}</text></g>`;
-  };
-  const inner = (k: Btn): string => ICONS[k].replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
-  // the grass in stripes, as on the pitch
-  const cesped = Array.from({ length: 8 }, (_, i) => `<rect x="${20 + i * 47.5}" y="20" width="47.5" height="160" fill="${i % 2 ? '#3f9440' : '#57ad4a'}"/>`).join('');
-  return `<svg class="phone" viewBox="0 0 420 200" role="img" aria-label="Pantalla táctil: joystick a la izquierda y botones a la derecha">
-    <rect x="3" y="3" width="414" height="194" rx="22" fill="#1a1230"/><rect x="7" y="7" width="406" height="186" rx="18" fill="#ffffff"/><rect x="11" y="11" width="398" height="178" rx="14" fill="#1a1230"/><g clip-path="inset(0)">${cesped}</g>
-    <path d="M210 20v160M20 62h44v76h-44M400 62h-44v76h44" fill="none" stroke="#ffffff88" stroke-width="2"/><circle cx="210" cy="100" r="26" fill="none" stroke="#ffffff88" stroke-width="2"/>
-    <g class="tb ${fd('move')}"><circle cx="86" cy="118" r="38" fill="#2a1b3d66" stroke="#fff" stroke-width="3"/><circle cx="86" cy="118" r="17" fill="${COL.move}" stroke="#2a1b3d" stroke-width="3"/>
-      <path d="M86 70l-7 9h14zM86 166l-7-9h14zM38 118l9-7v14zM134 118l-9-7v14z" fill="#fff"/><text x="86" y="60" text-anchor="middle" fill="${COL.move}" class="lb">Mueve</text></g>
-    ${easy
-      ? `${btn(346, 118, 31, COL.shoot, inner('kick'), '¡Patea!', 'shoot', 'b')}${btn(346, 52, 22, COL.special, inner('special'), 'Especial', 'special', 'l')}`
-      : `${btn(354, 120, 28, COL.shoot, inner('shoot'), 'Tiro', 'shoot', 'b')}${btn(300, 136, 22, COL.pass, inner('pass'), 'Pase', 'pass', 'b')}${btn(252, 146, 18, COL.jump, inner('jump'), 'Salto', 'jump', 'l')}${btn(354, 50, 21, COL.special, inner('special'), 'Especial', 'special', 'l')}${btn(288, 84, 18, COL.sprint, inner('sprint'), 'Correr', 'sprint', 'l')}`}
-  </svg>`;
+  return `<div class="phone" role="img" aria-label="Pantalla táctil: el pulgar izquierdo mueve y a la derecha están los botones ${easy ? '¡Patea! y Especial' : 'Tiro, Pase, Salto, Correr y Especial'}"><i class="vivo" data-v="tactil:${easy ? 'easy' : 'full'}:${focus ?? ''}"></i></div>`;
 }
-type Btn = keyof typeof ICONS & ('shoot' | 'pass' | 'sprint' | 'special' | 'kick' | 'jump');
 
 /** The picture of each tip: the button it is about, the stick, or a screen. */
-const DIBUJO: Record<string, string> = { shoot: ICONS.shoot, pass: ICONS.pass, jump: ICONS.jump, special: ICONS.special, move: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 9h6v6H9zM11 1h2v2h2v2H9V3h2zM11 23h2v-2h2v-2H9v2h2zM1 11v2h2v2h2V9H3v2zM23 11v2h-2v2h-2V9h2v2z"/></svg>', otro: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 4h20v14H2zM4 6v10h16V6zM10 8h2v1h2v1h1v2h-1v1h-2v1h-2zM8 20h8v2H8z"/></svg>' };
+const DIBUJO: Record<string, string> = { shoot: ICONS.shoot, pass: ICONS.pass, jump: ICONS.jump, special: ICONS.special, move: '<svg viewBox="0 0 24 24" fill="currentColor" shape-rendering="crispEdges"><path d="M9 9h6v6H9zM11 1h2v2h2v2H9V3h2zM11 23h2v-2h2v-2H9v2h2zM1 11v2h2v2h2V9H3v2zM23 11v2h-2v2h-2V9h2v2z"/></svg>', otro: '<svg viewBox="0 0 24 24" fill="currentColor" shape-rendering="crispEdges"><path d="M2 4h20v14H2zM4 6v10h16V6zM10 8h2v1h2v1h1v2h-1v1h-2v1h-2zM8 20h8v2H8z"/></svg>' };
 const TIPS: [string, string, string][] = [
   ['El aviso: ¡Olé!', 'Cuando un rival te va a pegar le sale un <b>!</b> en la cabeza. <b>Cambia de lado</b> y pega al aire: <b>¡FINTA!</b>. O toca <b>Salto</b> y le pasas por encima: <b>¡OLÉ!</b>. Él se va de boca, tú sales corriendo y tu barra ★ sube.', 'jump'],
   ['¡Contra!', 'Si te están avisando y tú le pegas primero con <b>Tiro</b>, o si le pegas mientras tropieza, es <b>¡CONTRA!</b>: sale volando más lejos y se queda más rato en el suelo.', 'shoot'],
@@ -125,7 +107,7 @@ export function bindGuide(root: HTMLElement, state: { tab: Tab; two: boolean; ea
 }
 
 /** The guide as a window over anything (the pause menu, the title). Returns the element; `onClose` runs when it closes. */
-export function showGuideWindow(onClose: () => void = () => undefined, start: Partial<{ tab: Tab; two: boolean; easy: boolean }> = {}): HTMLElement {
+export function showGuideWindow(game: Phaser.Game, onClose: () => void = () => undefined, start: Partial<{ tab: Tab; two: boolean; easy: boolean }> = {}): HTMLElement {
   const st = { tab: defaultTab(), two: false, easy: false, ...start }, antes = document.activeElement as HTMLElement | null;
   const box = document.createElement('div'); box.className = 'screen dim'; box.id = 'guide-window'; mideUi();
   const render = (): void => {
@@ -134,10 +116,10 @@ export function showGuideWindow(onClose: () => void = () => undefined, start: Pa
     bindGuide(box, st, render);
     box.querySelector('#gclose')!.addEventListener('click', () => { box.remove(); antes?.focus?.({ preventScroll: true }); onClose(); });
     if (foco) box.querySelector<HTMLElement>(foco)?.focus({ preventScroll: true });
-    masAbajo(box.querySelector<HTMLElement>('.gbody')!);
+    masAbajo(box.querySelector<HTMLElement>('.gbody')!); vivo?.busca();
   };
-  render();
-  document.getElementById('ui')!.appendChild(box);
+  let vivo: ReturnType<typeof vive> | null = null; render();
+  document.getElementById('ui')!.appendChild(box); vivo = vive(game, box);
   (box.querySelector('#gclose') as HTMLElement).focus({ preventScroll: true });
   return box;
 }
@@ -152,7 +134,7 @@ export function runCoach(game: Phaser.Game, opt: { touch: boolean; easy: boolean
     ...(opt.easy ? [] : [{ title: 'Pase', text: opt.touch ? 'Toca Pase para un pase raso. Mantenlo y suéltalo para un pase alto.' : 'Toca K para un pase raso. Mantenlo y suéltalo para un pase alto.', focus: 'pass' as Focus, demo: 'pass' }]),
     ...(opt.easy ? [] : [{ title: 'Salto', text: (opt.touch ? 'Toca Salto para brincar por encima de barridas y golpes. En el aire con el balón, Tiro' : 'Toca U para brincar por encima de barridas y golpes. En el aire con el balón, J') + ' es la patada giratoria, y cerca del arco es tu remate de poder. Sin balón, cabeceas el que venga alto.', focus: 'jump' as Focus, demo: 'jump' }]),
     { title: 'Súper patada', text: 'Corre con el balón sin parar hacia el arco. Cuando tu jugador brille y salga ¡YA!, ' + (opt.touch ? (opt.easy ? 'toca ¡Patea!' : 'toca Tiro') : 'toca J') + ': ¡sale su poder!', focus: 'shoot', demo: 'super' },
-    { title: 'Tu poder', text: 'Cuando se llene la barra ★ de arriba y estés cerca del arco, ' + (opt.touch ? 'toca Especial.' : 'toca I (o Enter).') + ' Sale una barrita sobre tu jugador: ' + (opt.touch ? 'toca Tiro' : 'toca J') + ' cuando la aguja esté en el amarillo.', focus: 'special', demo: 'special' },
+    { title: 'Tu poder', text: 'Cuando se llene la barra ★ de arriba y estés cerca del arco, ' + (opt.touch ? 'toca Especial.' : 'toca I (o Enter).') + ' Sale una barrita sobre tu jugador: ' + (opt.touch ? (opt.easy ? 'toca ¡Patea!' : 'toca Tiro') : 'toca J') + ' cuando la aguja esté en el amarillo.', focus: 'special', demo: 'special' },
     { title: '¡Ojo con el !', text: 'Si a un rival le sale <b>!</b> en la cabeza te va a pegar: cambia de lado o ' + (opt.easy ? (opt.touch ? 'toca ¡Patea!' : 'toca J') + ' y le saltas.' : (opt.touch ? 'toca Salto.' : 'toca U.')) + ' Y si se cierra un aro sobre ti, ' + (opt.touch ? (opt.easy ? 'toca ¡Patea!' : 'toca Tiro') : 'toca J') + ' justo cuando llegue el balón: ¡le devuelves su poder!', focus: opt.easy ? 'shoot' : 'jump', demo: 'lances' },
   ];
   let i = 0;

@@ -52,6 +52,8 @@ function applyLayout() {
   game.scale.resize(l.w, l.h);
   const c = game.canvas;
   if (c) { c.style.width = `${l.cssW}px`; c.style.height = `${l.cssH}px`; }
+  document.documentElement.style.setProperty('--n8', `${8 / (window.devicePixelRatio || 1)}px`);
+  const caja = document.getElementById('game'); if (caja) { caja.style.left = `${l.x}px`; caja.style.top = `${l.y}px`; }
 }
 window.addEventListener('resize', applyLayout);
 window.addEventListener('orientationchange', applyLayout);
@@ -67,6 +69,9 @@ setInterval(sizeCheck, 500);
 game.canvas?.addEventListener('webglcontextlost', (e) => { e.preventDefault(); location.reload(); });
 
 watchFullscreen(); blockZoomGestures();
+// the letters of the game, and the few signs that go in fonts of their own, are here before the first word that needs them: a word that changes its size
+// when its font arrives ends up out of place
+for (const f of ['400 16px NES', '400 16px Pixelify', '700 16px Pixelify']) void document.fonts?.load(f, 'A★→');
 const router = new InputRouter();
 services.router = router;
 const audio = new AudioEngine();

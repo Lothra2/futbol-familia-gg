@@ -90,9 +90,9 @@ export class Screens {
   // ------------------------------------------------------------------ helpers
   private av(id: string, scale = 2, extra = ''): string {
     if (scale === 2 && window.innerHeight < 520) scale = 1;
-    // somebody standing, facing us, cut out of his sheet: whole multiples of the cell keep the pixels square
+    // somebody standing, facing us, cut out of his sheet: whole pixels of the screen for each of his keep them square
     const nid = /^riv_[a-z]+$/.test(id) ? `${id}_1` : id, nm = castMeta(this.d.game, nid); if (!nm) return '';
-    const c = nm.cell[0], k = scale <= 1 ? 1 : c >= 48 ? 2 : 3, st = nm.anims.idle_down?.start ?? 0, col = st % nm.cols, row = Math.floor(st / nm.cols), s = c * k;
+    const d = window.devicePixelRatio || 1, c = nm.cell[0], k = Math.round((scale <= 1 ? 1 : c >= 48 ? 2 : 3) * d) / d, st = nm.anims.idle_down?.start ?? 0, col = st % nm.cols, row = Math.floor(st / nm.cols), s = c * k;
     // the cells of the new sheets have room for a leg stretched to the side: the window only shows the middle of them
     const mx = nm.estilo ? 6 : 0, top = nm.estilo ? 4 : 0, low = nm.estilo ? 2 : 0;
     return `<i class="av ${extra}" style="width:${(c - 2 * mx) * k}px;height:${(c - top - low) * k}px;background-image:url(${castUrl(nid)});background-size:${nm.cols * s}px auto;background-position:-${col * s + mx * k}px -${row * s + top * k}px"></i>`;

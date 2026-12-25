@@ -42,7 +42,7 @@ export function showHelp(): void {
   const pasos: [string, string, string][] = [
     ios ? [icon('compartir'), 'Toca Compartir', 'el botón de Safari'] : [icon('puntos'), 'Abre el menú', 'los tres puntos del navegador'],
     ios ? [icon('anadir'), 'Añadir a pantalla de inicio', 'en inglés, Add to Home Screen'] : [icon('anadir'), 'Instalar app', 'o Añadir a pantalla de inicio'],
-    [`<img src="${asset('icons/icon-192.png')}" alt="">`, 'Abre el icono nuevo', 'el juego se ve sin barras'],
+    [`<img src="${asset('icons/apple-touch-icon.png')}" alt="">`, 'Abre el icono nuevo', 'el juego se ve sin barras'],
   ];
   const box = document.createElement('div'); box.className = 'screen dim'; box.id = 'fs-help';
   box.innerHTML = `<div class="panel pasos"><h2 class="oculto">Pantalla completa</h2>${letrasHtml('PANTALLA COMPLETA', LETRERO)}<p>${aviso}</p><ol class="tpasos">${pasos.map(([dib, que, donde]) => `<li><i>${dib}</i><b>${que}</b><span>${donde}</span></li>`).join('')}</ol><div class="row"><button class="btn primary" id="fs-close" data-focus>Entendido</button></div></div>`;

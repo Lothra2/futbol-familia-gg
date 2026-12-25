@@ -1,3 +1,4 @@
+import { placa, svgDe } from '../ui/botones';
 import type Phaser from 'phaser';
 import type { InputRouter } from '../input/router';
 import type { TouchUI } from '../input/touch';
@@ -22,7 +23,7 @@ export class Shell {
 
   constructor(private game: Phaser.Game, private router: InputRouter, private touch: TouchUI, private kb: KeyboardInput) {
     this.pauseBtn = document.createElement('button');
-    this.pauseBtn.className = 'hud-pause'; this.pauseBtn.id = 'pause'; this.pauseBtn.textContent = 'II'; this.pauseBtn.setAttribute('aria-label', 'Pausa');
+    this.pauseBtn.className = 'hud-pause'; this.pauseBtn.id = 'pause'; this.pauseBtn.innerHTML = svgDe(placa()); this.pauseBtn.setAttribute('aria-label', 'Pausa');
     this.pauseBtn.addEventListener('click', () => this.togglePause());
     this.ui.appendChild(this.pauseBtn);
     router.onPause(() => this.togglePause());
@@ -56,7 +57,7 @@ export class Shell {
     m.querySelector('#resume')!.addEventListener('click', () => this.resume());
     m.querySelector('#quit')!.addEventListener('click', () => { this.menu?.remove(); this.menu = null; services.audio?.pause(false); services.app?.menu(); });
     m.querySelector('#look')?.addEventListener('click', (e) => { (e.currentTarget as HTMLElement).textContent = `Botones: ${services.app?.cycleTouchLook() ?? ''}`; });
-    m.querySelector('#guide')!.addEventListener('click', () => { showGuideWindow(); });
+    m.querySelector('#guide')!.addEventListener('click', () => { showGuideWindow(this.game); });
     m.querySelector('#fs')!.addEventListener('click', () => { void onFullscreenButton(); });
     this.ui.appendChild(m); vive(this.game, m); m.querySelector<HTMLElement>('#resume')!.focus({ preventScroll: true });
     this.menu = m;

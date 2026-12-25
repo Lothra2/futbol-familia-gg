@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { asset } from '../asset';
 import { mascara } from '../view/letras';
 import { WORLDS } from '../view/worlds';
-import { ORO, NIEVE, TINTA, actor, aire, azar, balon, banda, caja, chispas, clamp01, cual, css, entra, escribe, estallido, foto, fugas, lerp, lista, mezcla, palabra, poligono, pon, pose, rayos, rebasa, recorte, sacude, sale, sombra, trama, tramo, velo, type Actor, type C } from './lienzo';
+import { ORO, NIEVE, TINTA, actor, aire, azar, balon, banda, caja, chispas, clamp01, css, cual, destello, entra, escribe, estallido, foto, fugas, lerp, lista, mezcla, nitido, palabra, poligono, pon, pose, rayos, rebasa, recorte, sacude, sale, sombra, trama, tramo, velo, type Actor, type C } from './lienzo';
 
 /** The title of the game: the six of the family on the pitch of one of the four kingdoms, with its stands full, heading the ball from one to the
  *  next under a logo that comes in with a bang. The same scene goes on behind the main menu, where whoever goes with the chosen option steps
@@ -97,20 +97,20 @@ export class Portada {
     const A = { k: 4, bandas: ORO, tinta: 4, borde: 2, sombra: 4, inclina: 0.16 } as const, B = { k: 3, bandas: NIEVE, tinta: 3, borde: 2, colBorde: 0x2f6fe0, sombra: 3, inclina: 0.16 } as const, G = { k: 4, bandas: [0xffd8e6, 0xff5e8a, 0xd8285e], tinta: 4, borde: 2, sombra: 4, inclina: 0.16 } as const;
     const ancho = (s: string): number => mascara(s).w - 2, pre = palabra('FÚTB', A), fin = palabra('L', A), hueco = 46, wa = ancho('FÚTB') * 4, wl = ancho('L') * 4, tot = wa + 4 + hueco + wl, cx = W / 2, xa = Math.round(cx - tot / 2) - 11, y1 = arriba + 34, y2 = y1 + 45;
     // each word falls from the front of the screen and turns white when it lands
-    const z = (u: number): number => (u < -0.1 ? 0 : u < -0.05 ? 2.2 : u < 0 ? 1.5 : u < 0.05 ? 0.92 : 1), blanco = (u: number): boolean => u >= 0 && u < 0.06;
+    const z = (u: number, g: number): number => (u < -0.1 ? 0 : u < -0.05 ? 2 : u < 0 ? (g + 1) / g : 1), blanco = (u: number): boolean => u >= 0 && u < 0.06;
     // FÚTB(o)L: its O is the ball
-    const u1 = t - g[0], u2 = t - g[1], u3 = t - g[2], pone = (o: HTMLCanvasElement, x: number, y: number, q: number, u: number): void => { if (!q) return; const my = y + o.height / 2; c.drawImage(blanco(u) ? this.enBlanco(o) : o, Math.round(cx + (x - cx) * q), Math.round(my + (y - my) * q), Math.round(o.width * q), Math.round(o.height * q)); };
+    const u1 = t - g[0], u2 = t - g[1], u3 = t - g[2], pone = (o: HTMLCanvasElement, x: number, Y: number, q: number, u: number): void => { if (!q) return; const y = Y + (blanco(u) ? 3 : 0), my = y + o.height / 2; nitido(c).drawImage(blanco(u) ? this.enBlanco(o) : o, Math.round(cx + (x - cx) * q), Math.round(my + (y - my) * q), Math.round(o.width * q), Math.round(o.height * q)); };
     const med = (o: HTMLCanvasElement, L: { k: number; tinta: number; borde: number }): number => { void o; return L.tinta + L.borde + 1 + 8 * L.k; }, respira = u3 > 0.6 ? Math.round(Math.sin(t * 2.2) * 1) : 0;
     const ya = y1 - med(pre, A) + respira, xl = xa + wa + 4 + hueco;
-    pone(pre, xa, ya, z(u1), u1); pone(fin, xl, ya, z(u1), u1);
+    pone(pre, xa, ya, z(u1, 2), u1); pone(fin, xl, ya, z(u1, 2), u1);
     const lb = palabra('FAMILIA', B), lg = palabra('GG', G), tb = lb.width + lg.width - 16, xb = Math.round(cx - tb / 2), yb = y2 - med(lb, B) - respira;
-    pone(lb, xb, yb, z(u2), u2);
+    pone(lb, xb, yb, z(u2, 3), u2);
     const bx = xa + wa + 4 + hueco / 2 + 9, by = y1 + respira;
-    pone(lg, xb + lb.width - 16, y2 - med(lg, G) + 1 - respira, z(u3), u3);
+    pone(lg, xb + lb.width - 16, y2 - med(lg, G) + 1 - respira, z(u3, 2), u3);
     // the ball comes back from the sky and falls into its place with the last blow
     if (u3 > -0.55) { const k = clamp01((u3 + 0.55) / 0.55), e = entra(k), r = Math.round(lerp(64, 19, sale(k))), q = u3 >= 0 && u3 < 0.16; balon(c, lerp(W * 0.86, bx, k), lerp(-90, by, e), Math.min(66, q ? 21 : r), 1, u3 < 0 ? u3 * 14 : Math.sin(t * 0.9) * 0.5, q ? { sx: 1.22, sy: 0.78 } : {}); }
     // the ribbon with the name of the cup, which opens from the middle
-    const cinta = tramo(u3, 0.18, 0.4); if (cinta > 0) { const L = { k: 1, bandas: [0xffffff, 0xffffff, 0xd8e8ff], tinta: 1, sombra: 0, inclina: 0 } as const, s = palabra('COPA DE LOS CUATRO REINOS', L), m = Math.round((s.width / 2 + 12) * rebasa(cinta)), y = y2 + 24; poligono(c, [cx - m - 5, y + 15, cx - m + 2, y - 1, cx + m + 5, y - 1, cx + m - 2, y + 15], '#1a1230'); poligono(c, [cx - m - 2, y + 13, cx - m + 4, y + 1, cx + m + 2, y + 1, cx + m - 4, y + 13], '#c4285e'); if (cinta >= 1) c.drawImage(s, Math.round(cx - s.width / 2), y - 1); }
+    const cinta = tramo(u3, 0.18, 0.4); if (cinta > 0) { const L = { k: 1, bandas: [0xffffff, 0xffffff, 0xd8e8ff], tinta: 1, sombra: 0, inclina: 0, suelta: true } as const, s = palabra('COPA DE LOS CUATRO REINOS', L), m = Math.round((s.width / 2 + 12) * rebasa(cinta)), y = y2 + 24; poligono(c, [cx - m - 5, y + 15, cx - m + 2, y - 1, cx + m + 5, y - 1, cx + m - 2, y + 15], '#1a1230'); poligono(c, [cx - m - 2, y + 13, cx - m + 4, y + 1, cx + m + 2, y + 1, cx + m - 4, y + 13], '#c4285e'); if (cinta >= 1) c.drawImage(s, Math.round(cx - s.width / 2), y - 1); }
     // a light crosses the letters now and then
     if (u3 > 1) { const w = ((t - g[2]) % 4.5) / 0.55; if (w < 1) this.brillo(c, [[pre, xa, ya], [fin, xl, ya], [lb, xb, yb], [lg, xb + lb.width - 16, y2 - med(lg, G) + 1 - respira]], lerp(xb - 60, xb + tb + 60, w)); }
     for (const [u, x, y, n] of [[u1, cx, y1, 26], [u2, cx, y2, 22], [u3, xb + lb.width + 20, y2, 40]] as const) { chispas(c, u, { n, x, y: y + 14, v: [60, 260], ang: [0, 1], g: 260, dur: 0.7, cols: [0xffffff, 0xffe45c, 0xffb23f], s: 3, semilla: n }); }
@@ -171,7 +171,7 @@ export class Portada {
     if (fiesta < 0) this.familia(c, t, g[2], W, H); this.logo(c, t, g, 4, W); if (fiesta >= 0) this.familia(c, t, g[2], W, H); this.dominadas(c, t, g[2], W, H);
     if (fiesta > 0 && fiesta < 3.4) chispas(c, fiesta, { n: 90, x: W / 2, y: H * 0.42, v: [120, 640], ang: [0.5, 1], g: 90, dur: 3.4, cols: [0xffd447, 0xff5e8a, 0x4cc9e8, 0x5ddb43, 0xffffff, 0xb98cff], semilla: 7, f: 'papel' });
     c.restore(); c.restore();
-    const luz = Math.max(...g.map((b) => (t >= b && t < b + 0.12 ? 1 - (t - b) / 0.12 : 0))); if (luz > 0) { c.fillStyle = `rgba(255,255,255,${luz * 0.3})`; c.fillRect(0, 0, W, H); }
+    const luz = Math.max(...g.map((b) => (t >= b && t < b + 0.12 ? 1 - (t - b) / 0.12 : 0))); destello(c, luz * 0.5);
     // the invitation, over the grass
     if (fiesta > 1.1 && aviso) { velo(c, 0x120a2e, 0, W, H - 30, H, 0.5, 5); if ((fiesta * 1.25) % 1 < 0.62) escribe(c, aviso, { k: 2, bandas: [0xffffff, 0xfff3a0, 0xffd447], tinta: 2, sombra: 2, inclina: 0 }, W / 2, H - 16); }
   }
@@ -183,7 +183,7 @@ export class Portada {
   menu(c: C, t: number, op: string, antes: string, d: number, libre: number, sitio?: readonly [number, number], tarjeta?: readonly [number, number]): void {
     const W = c.canvas.width, H = c.canvas.height, k = this.tierra(t), h = HEROES[op] ?? HEROES.quick, v = HEROES[antes] ?? h, x = Math.sin(t * 0.35) * 12;
     this.lugar(c, k, t, x, 0.35); this.motas(c, k, t); c.fillStyle = css(0x120a2e, 0.6); c.fillRect(0, 0, W, H);
-    const u = rebasa(clamp01(d / 0.24), 1.1), izq = (y: number): number => Math.max(libre + 4, W * 0.5) + (H - y) * 0.22 - 26, corre = (1 - u) * 70, K = Math.min(4, Math.max(2, Math.floor((H - 46) / 40), 0), Math.max(2, Math.floor((W - izq(H * 0.5)) / 42))), y = H - 28;
+    const u = rebasa(clamp01(d / 0.24), 1.1), izq = (y: number): number => Math.max(libre + 36, W * 0.5) + (H - y) * 0.22 - 26, corre = (1 - u) * 70, K = Math.min(4, Math.max(2, Math.floor((H - 46) / 40), 0), Math.max(2, Math.floor((W - izq(H * 0.5)) / 42))), y = H - 28;
     const medio = (izq(H * 0.5) + W) / 2 + 6, tapa = tarjeta && y - 42 * K < tarjeta[1] + 2 ? Math.max(0, medio + 14 * K - tarjeta[0]) : 0, mx = Math.round(Math.min(medio, Math.max(izq(y - 28 * K) + 18 * K, medio - tapa)));
     // the panel: two tones, the air that rushes past, dots towards the bottom
     banda(c, 0, H, (y) => izq(y) - 7 + corre, () => W, '#ffffff'); banda(c, 0, H, (y) => izq(y) + corre, () => W, css(mezcla(v.col, h.col, clamp01(d / 0.12))));

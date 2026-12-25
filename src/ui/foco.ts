@@ -34,10 +34,11 @@ export function mueveFoco(raiz: ParentNode, dir: Flecha): void {
   const fila = b.closest('.chips'); if (vert && fila && fila !== act!.closest('.chips')) b = fila.querySelector<HTMLElement>('.sel:not([disabled])') ?? b;
   b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
-/** The class `mas` on the parent of what scrolls while there is more to see below: an arrow, and its edge that fades (ui/menus.css). */
+/** The class `mas` on the parent of what scrolls while there is more to see below: an arrow, and its edge that fades (ui/menus.css).
+ *  Boxes that are still coming up from below count as more to see, so it looks again as each one arrives. */
 export function masAbajo(cu: HTMLElement): void {
   const mira = (): void => { cu.parentElement?.classList.toggle('mas', cu.scrollHeight - cu.clientHeight - cu.scrollTop > 14); };
-  cu.addEventListener('scroll', mira, { passive: true }); mira(); requestAnimationFrame(mira); window.setTimeout(mira, 400);
+  cu.addEventListener('scroll', mira, { passive: true }); cu.addEventListener('animationend', mira); mira(); requestAnimationFrame(mira); window.setTimeout(mira, 400);
 }
 /** How to find an element again when the screen has been made anew. */
 export function senas(e: Element | null, raiz: Element): string {

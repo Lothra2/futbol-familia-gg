@@ -1,4 +1,4 @@
-import { LADOS, ORO, TINTA, azar, balon, caja, chispas, clamp01, css, cual, entra, escribe, estallido, foto, lerp, lista, mezcla, palabra, poligono, pon, pose, rebasa, sacude, sale, sombra, talla, trama, velo, type Actor, type C } from './lienzo';
+import { LADOS, ORO, TINTA, azar, balon, caja, chispas, clamp01, css, cual, destello, entra, escribe, estallido, foto, lerp, lista, mezcla, palabra, poligono, pon, pose, rebasa, sacude, sale, sombra, talla, trama, velo, type Actor, type C } from './lienzo';
 import { GRADA, luces, piso, tribuna } from './tribuna';
 
 /** What is seen when a match ends. The picture closes in the colour of whoever won and opens in front of the stand: the word of the moment slams in,
@@ -54,7 +54,7 @@ export class Final {
     tribuna(c, v.kingdom, top, t, v.gana ?? ((Math.floor(t / 2.2) % 2) as 0 | 1)); luces(c, top, valla, t, v.suave ? 0 : 4);
     if (!triste) this.rayos(c, t, cx, Y - 60 * (K / 2), W, v.trofeo ? 0.17 : 0.1);
     // the boards and the floor of the kingdom
-    const aviso = triste ? '¡VAMOS, FAMILIA!' : v.como === 'empate' ? '¡QUÉ PARTIDAZO!' : `¡${(v.gana ? v.away : v.home).toUpperCase()}!`, frase = palabra(`${v.grito}   ${aviso}   `, { k: 2, bandas: [0xffffff, 0xffffff, 0xe6f2ff], tinta: 1, borde: 0, sombra: 0, inclina: 0 }), off = Math.round(t * 60) % frase.width;
+    const aviso = triste ? '¡VAMOS, FAMILIA!' : v.como === 'empate' ? '¡QUÉ PARTIDAZO!' : `¡${(v.gana ? v.away : v.home).toUpperCase()}!`, frase = palabra(`${v.grito}   ${aviso}   `, { k: 2, bandas: [0xffffff, 0xffffff, 0xe6f2ff], tinta: 1, borde: 0, sombra: 0, inclina: 0, suelta: true }), off = Math.round(t * 60) % frase.width;
     caja(c, css(TINTA), 0, valla - 2, W, 30); caja(c, css(col.c), 0, valla, W, 26); caja(c, css(col.l), 0, valla, W, 2); caja(c, css(col.d), 0, valla + 23, W, 3); for (let x = -off; x < W; x += frase.width) c.drawImage(frase, x, valla + 14 - Math.round(frase.height / 2));
     const [cl, os, or] = piso(v.kingdom); for (let y = suelo, i = 0; y < H + 12; i++) { const h = 7 + i * 5; caja(c, css(i % 2 ? os : cl), 0, y, W, h); y += h; } caja(c, css(or), 0, suelo, W, 2); trama(c, 0x0b0724, 0.35, 0, suelo + 2, W, 3);
     // after a defeat there is only a light on them, until they lift their heads
@@ -72,7 +72,7 @@ export class Final {
     velo(c, 0x0b0724, 0, W, pie - 2, H + 6, 0.86, 6);
     this.grito(c, t, W, pie); if (junto && !v.trofeo && !triste && v.como !== 'empate') this.sube(c, t, cx, Y, K, this.alza(Y, chico), 96);
     c.restore();
-    if (!v.suave) { const q = triste ? 9 : t - T.llega; if (q >= 0 && q < 0.1) { c.fillStyle = `rgba(255,255,255,${0.5 * (1 - q / 0.1)})`; c.fillRect(0, 0, W, H); } }
+    if (!v.suave) { const q = triste ? 9 : t - T.llega; if (q >= 0 && q < 0.1) destello(c, 0.75 * (1 - q / 0.1)); }
   }
   /** The light that turns behind whoever won. */
   private rayos(c: C, t: number, x: number, y: number, W: number, a: number): void {
@@ -90,7 +90,8 @@ export class Final {
       const y = pie < 152 ? 18 : 23; return { L, y, medio: y, dx: m + 15 - justo, n: 3, nx: m + 34 - justo * 2, nombres: W / 2 - m - 34 + justo * 2 - nombre >= 4, junto: true };
     }
     // (in a window that is only a little higher the numbers are smaller, so that whoever jumps does not hide behind them)
-    const L = de(k === 4 ? [4, 3, 2] : k === 3 ? [3, 2] : [2], W - 14); return { L, y: (k === 2 ? 3 : 6) + 5 * k + 3, medio: 10 * k + (k === 2 ? 27 : k === 3 && pie < 180 ? 31 : 36), dx: 64, n: k === 4 || pie >= 180 ? 3 : 2, nx: k === 4 || pie >= 180 ? 85 : 79, nombres: true, junto: false };
+    const L = de(k === 4 ? [4, 3, 2] : k === 3 ? [3, 2] : [2], W - 14), n = k === 4 || pie >= 180 ? 3 : 2, y = (k === 2 ? 3 : 6) + 5 * k + 3, placa = y + 5 * L.k + (L.tinta ?? 0) + (L.borde ?? 0) + (L.sombra ?? 0);   // (the numbers begin where the plate of the word ends)
+    return { L, y, medio: Math.max(10 * k + (k === 2 ? 27 : k === 3 && pie < 180 ? 31 : 36), placa + 5 * n + 4), dx: 64, n, nx: n === 3 ? 85 : 79, nombres: true, junto: false };
   }
   private grito(c: C, t: number, W: number, pie: number): void {
     const v = this.v, q = t - T.grito; if (q < 0) return; const { L, y } = this.alto(W, pie), z = q < 0.05 ? 2.4 : q < 0.1 ? 1.4 : q < 0.16 ? 0.94 : 1;
@@ -107,7 +108,7 @@ export class Final {
     for (const s of [0, 1] as const) {
       const q = t - T.cuenta - s * 0.14, lado = s ? 1 : -1, gana = v.gana === s, nombre = (s ? v.away : v.home).toUpperCase(), sub = v.pens ? `PENALES ${v.pens[s]}` : v.oro && gana ? 'GOL DE ORO' : (v.racha?.[s] ?? 0) >= 3 ? `RACHA X${v.racha![s]}` : '';
       if (a >= 1 && nombres) { const L = { k: 1, tinta: 1, borde: 0, sombra: 0, inclina: 0 } as const, x = cx + lado * nx; escribe(c, nombre, { ...L, bandas: [0xffffff, 0xffffff, mezcla((LADOS[s ? v.kingdom : 'familia'] ?? LADOS.volcan).l, 0xffffff, 0.4)] }, x, cy - (sub ? 6 : 0), s ? -1 : 1); if (sub) escribe(c, sub, { ...L, bandas: [ORO[1], ORO[1], ORO[2]] }, x, cy + 7, s ? -1 : 1); }
-      if (q < 0) continue; const z = q < 0.05 ? 2 : q < 0.09 ? 1.25 : 1; if (q < 0.16) estallido(c, cx + lado * dx, cy, 34 * (1 - q * 3), 12, q * 6, 'rgba(255,255,255,.9)', 0.6);
+      if (q < 0) continue; const z = q < 0.05 ? 2 : q < 0.09 ? 1.25 : 1; if (q < 0.16) estallido(c, cx + lado * dx, cy, 34 * (1 - q * 3), 12, q * 6, '#ffffff', 0.6);
       escribe(c, String(v.score[s]), { k: v.score[s] > 9 ? 2 : n, bandas: gana || v.gana === null ? ORO : [0xffffff, 0xe0e6f6, 0xa9b4d4], tinta: 3, borde: 0, sombra: 3, inclina: 0 }, cx + lado * dx, cy, 0, z);
     }
   }

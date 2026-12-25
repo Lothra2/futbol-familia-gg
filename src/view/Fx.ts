@@ -3,7 +3,8 @@ import type { MatchEvent } from '../core/types';
 import { wx, sy } from '../core/proj';
 import { MID } from '../core/field';
 
-interface P { img: Phaser.GameObjects.Image; vx: number; vy: number; g: number; life: number; max: number; spin: number }
+interface P { img: Phaser.GameObjects.Image; vx: number; vy: number; g: number; life: number; max: number }
+interface Aro { g: Phaser.GameObjects.Graphics; x: number; y: number; t: number; dur: number; col: number }
 const MAX = 80;
 const CONF = [0xff5e7e, 0xffb23f, 0xffe45c, 0x5ddb43, 0x4cc9e8, 0xb98cff, 0xffffff];
 
@@ -11,14 +12,16 @@ const CONF = [0xff5e7e, 0xffb23f, 0xffe45c, 0x5ddb43, 0x4cc9e8, 0xb98cff, 0xffff
 export class Fx {
   private ps: P[] = [];
   private pool: Phaser.GameObjects.Image[] = [];
+  private aros: Aro[] = []; private libres: Phaser.GameObjects.Graphics[] = [];
   constructor(private scene: Phaser.Scene) {}
 
   private spawn(tex: string, x: number, y: number, vx: number, vy: number, g: number, life: number, tint?: number, depth = 600): void {
+    if (tex === 'ring') { const o = this.libres.pop() ?? this.scene.add.graphics(); o.setVisible(true).setDepth(depth); this.aros.push({ g: o, x: Math.round(x), y: Math.round(y), t: 0, dur: life, col: tint ?? 0xffffff }); return; }
     if (this.ps.length >= MAX) { const o = this.ps.shift()!; o.img.setVisible(false); this.pool.push(o.img); }
     const img = this.pool.pop() ?? this.scene.add.image(0, 0, tex);
     img.setTexture(tex).setVisible(true).setScale(1).setAlpha(1).setPosition(x, y).setDepth(depth).setAngle(0);
     if (tint !== undefined) img.setTint(tint); else img.clearTint();
-    this.ps.push({ img, vx, vy, g, life, max: life, spin: 0 });
+    this.ps.push({ img, vx, vy, g, life, max: life });
   }
 
   /** The colours of the grass of this pitch (the bits a hard kick tears off it). */
@@ -99,10 +102,15 @@ export class Fx {
       const o = this.ps[i];
       o.life -= dt; o.vy += o.g * dt;
       o.img.x += o.vx * dt; o.img.y += o.vy * dt;
-      o.img.setAlpha(Math.max(0, Math.min(1, (o.life / o.max) * 2)));
-      if (o.img.texture.key === 'ring') o.img.setScale(1 + (1 - o.life / o.max) * 1.8);
+      // (it blinks before it goes, as in the games of then, instead of getting paler)
+      o.img.setVisible(o.life > Math.min(0.24, o.max * 0.4) || Math.floor(o.life * 30) % 2 === 0);
       if (o.life <= 0) { o.img.setVisible(false); this.pool.push(o.img); this.ps.splice(i, 1); }
     }
+    // the waves that open on the grass: the line is of whole pixels however wide they are
+    for (let i = this.aros.length - 1; i >= 0; i--) {
+      const o = this.aros[i], k = (o.t += dt) / o.dur; o.g.clear(); if (k >= 1) { o.g.setVisible(false); this.libres.push(o.g); this.aros.splice(i, 1); continue; }
+      o.g.lineStyle(k < 0.5 ? 2 : 1, o.col, 1).strokeEllipse(o.x, o.y, Math.round(20 + 36 * k), Math.round(8 + 14 * k));
+    }
   }
-  clear(): void { for (const o of this.ps) { o.img.setVisible(false); this.pool.push(o.img); } this.ps = []; }
+  clear(): void { for (const o of this.ps) { o.img.setVisible(false); this.pool.push(o.img); } this.ps = []; for (const o of this.aros) { o.g.clear().setVisible(false); this.libres.push(o.g); } this.aros = []; }
 }

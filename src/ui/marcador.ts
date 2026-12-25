@@ -2,7 +2,7 @@ import { asset } from '../asset';
 import { services } from '../app/services';
 import { filasDe } from '../view/caras';
 import { GRADA, grada, luces, piso, tribuna } from './tribuna';
-import { LADOS, Lienzo, ORO, TINTA, aire, azar, caja, cara, chispas, clamp01, css, cual, entra, escribe, estallido, foto, fugas, lerp, lista, mezcla, palabra, planta, poligono, pon, pose, sacude, sale, sombra, talla, trama, velo, type Actor, type C } from './lienzo';
+import { LADOS, Lienzo, ORO, TINTA, azar, caja, chispas, clamp01, conGrano, css, cual, destello, entra, escribe, estallido, foto, fugas, lerp, lista, mezcla, nitido, palabra, poligono, pon, pose, poster, sacude, sale, sombra, talla, trama, type Actor, type C } from './lienzo';
 
 /** After a goal, like Nintendo World Cup: the picture cuts to whoever scored, giant, shouting on the colour of his team, with his name stamped by
  *  his side. It splits in two and behind it is the stand, the half of the team that scored on its feet, and the big electric scoreboard, where
@@ -37,7 +37,7 @@ export class Tablero {
   pinta(c: C, t: number): void {
     if (t < T.tablero) { this.cartel(c, t); return; }
     this.fiesta(c, t); const u = (t - T.tablero) / 0.26; if (u >= 1) return;
-    if (!this.hoja || this.hoja.width !== c.canvas.width || this.hoja.height !== c.canvas.height) { this.hoja = document.createElement('canvas'); this.hoja.width = c.canvas.width; this.hoja.height = c.canvas.height; this.cartel(this.hoja.getContext('2d')!, T.tablero); }
+    if (!this.hoja || this.hoja.width !== c.canvas.width || this.hoja.height !== c.canvas.height) { this.hoja = document.createElement('canvas'); this.hoja.width = c.canvas.width; this.hoja.height = c.canvas.height; this.cartel(nitido(this.hoja.getContext('2d')!), T.tablero); }
     this.puertas(c, this.hoja, u);
   }
   /** The way out: the last picture opens and the match is behind it. `u`: 0 to 1. */
@@ -51,26 +51,38 @@ export class Tablero {
   }
 
   // ---------------------------------------------------------------- whoever scored
+  /** He runs at us, giant, with his arms up and the shout of the goal: he is the footballer of the match six times bigger, and all that is behind
+   *  him is painted with a pixel half as big as his, in flat colours. */
   private cartel(c: C, t: number): void {
-    const W = c.canvas.width, H = c.canvas.height, v = this.v, col = this.col, dir = v.team ? -1 : 1, ancho = W >= 400, q = t - T.nombre, G = H >= 225 ? 6 : 4, sh = v.suave ? 0 : sacude(q, 9, 0.3), x = ancho ? W * (v.team ? 0.76 : 0.24) : W / 2, base = ancho ? H + 14 : H - 60;
+    const W = c.canvas.width, H = c.canvas.height, v = this.v, col = this.col, dir = v.team ? -1 : 1, ancho = W >= 400, q = t - T.nombre, G = ancho ? 6 : 4, u = G / 2, sh = v.suave ? 0 : sacude(q, 9, 0.3), x = ancho ? W * (v.team ? 0.76 : 0.24) : W / 2, base = ancho ? H : H - 66;
     // (the stand is painted meanwhile, a picture at a time, so that nothing stops when the card opens)
     const n = Math.floor((t - 0.3) * 24); if (n >= 0 && n < 6) grada(v.kingdom, n < 4 ? v.team : ((1 - v.team) as 0 | 1), n < 4 ? 'cheer' : 'idle', n % 4);
-    c.save(); c.translate(0, sh); caja(c, css(col.c), 0, -14, W, H + 28);
-    for (let i = -5; i < W / 54 + 3; i++) { const X = i * 54 + ((((dir * t * 170) % 54) + 54) % 54); poligono(c, [X, -14, X + 22, -14, X + 22 + dir * H * 0.5, H + 14, X + dir * H * 0.5, H + 14], css(col.l, 0.17)); }
-    estallido(c, x, H * 0.46, Math.min(W * 0.42, H * 0.78), 16, t * 0.4 * dir, css(col.l, 0.75), 0.74); velo(c, col.d, 0, W, H * 0.45, H + 10, 0.92); fugas(c, x, H * 0.45, H * 0.5, 26, Math.floor(t * 14), 'rgba(255,255,255,.42)', 9); aire(c, t, 0, H, -dir * 640, 14, 'rgba(255,255,255,.35)', 90, 1);
-    // (whoever has a lot of hair gets more rows, so everybody has his mouth at the same height)
-    if (v.hero) { const perro = v.hero.id.includes('thor'), f = cara(v.hero, 'grito', G, perro ? 24 : filasDe(v.hero.meta, 30, ancho ? 8 : 4)); planta(c, f, x - dir * (1 - sale(t / 0.15)) * W * 0.6 - (perro ? dir * 8 * G : 0), base + 6 + Math.round(Math.abs(Math.sin(t * 24)) * 2), !!v.team, q >= 0 && q < 0.07 ? 1.07 : 1); }
+    c.save(); c.translate(0, sh);
+    conGrano(u, () => {
+      const Y = H * 0.44; poster(c, { col, x: 0, w: W, y0: -15, y1: H + 15, cx: x, cy: Y, r: Math.min(W * 0.42, H * 0.8), giro: t * 0.4 * dir, fase: t * 185, dir, desde: H * 0.68 }, () => fugas(c, x, Y, H * 0.6, 24, Math.floor(t * 12), css(mezcla(col.l, 0xffffff, 0.25)), 20));
+      // (the sparks of the stamp fly behind him: nothing covers a face)
+      chispas(c, q, { n: 46, x: ancho ? W * (v.team ? 0.27 : 0.73) : x, y: ancho ? H * 0.5 : H - 44, v: [120, 520], ang: [0, 1], g: 240, dur: 0.8, cols: [0xffffff, col.l, ORO[1]], s: 6, semilla: 5 });
+    });
+    const gigante = (): void => {
+      if (!v.hero) return;
+      const A = v.hero, m = cual(A, 'goal_run_right', 'bark_right', 'celebrate_right'), i = pose(m, t, 11), alto = A.meta.alto ?? 35, filas = Math.min(A.id.includes('thor') ? 28 : filasDe(A.meta, 31, 7), Math.floor(base / G)), K = q >= 0 && q < 0.07 ? G + 1 : G, X = x - dir * (1 - sale(t / 0.15)) * W * 0.6, Y = base + (alto - filas) * G;
+      pon(c, A, m, i, X, Y, dir * K);
+    };
+    // (on a wide screen the name is behind him, so that it covers nobody when it slams in; on a narrow one it is on a strip in front of his waist)
+    if (!ancho) gigante();
     if (q >= 0) {
-      const z = q < 0.04 ? 1.9 : q < 0.08 ? 1.25 : 1, X = ancho ? W * (v.team ? 0.27 : 0.73) : W / 2, max = ancho ? W * 0.5 : W - 28, nombre = v.quien ? `${v.quien.toUpperCase()}!` : (v.team ? v.away : v.home).toUpperCase(), L = talla(nombre, max, ancho ? [6, 4, 3, 2] : [4, 3, 2], { bandas: [0xffffff, mezcla(ORO[0], col.l, 0.15), ORO[1]], tinta: 4, borde: 2, sombra: 4, inclina: 0.2 }), y = ancho ? H * 0.5 : H - 44, alto = 10 * L.k;
+      const z = q < 0.04 ? 2 : q < 0.08 ? 1.34 : 1, X = ancho ? W * (v.team ? 0.27 : 0.73) : W / 2, max = ancho ? W * 0.5 : W - 28, nombre = v.quien ? `${v.quien.toUpperCase()}!` : (v.team ? v.away : v.home).toUpperCase(), L = talla(nombre, max, ancho ? [6, 4, 3, 2] : [4, 3, 2], { bandas: [0xffffff, 0xfff3a0, ORO[1]], tinta: 4, borde: 2, sombra: 4, inclina: 0.2 }), y = ancho ? H * 0.5 : H - 46, alto = 10 * L.k, tilde = /[ÁÉÍÓÚÜÑ]/.test(nombre) ? 2 * L.k : 0;
+      // the power that did it, or the time of the goal, on a strip that comes out from under his name (which stays whole, with its white rim)
+      const b = sale((q - 0.18) / 0.14), txt = q > 0.18 ? v.poder ?? v.cuando : undefined, l = txt ? talla(txt, max - 20, ancho ? [3, 2, 1] : [1], v.poder ? { bandas: [0xffffff, ORO[0], ORO[1]], tinta: 2, borde: 0, sombra: 0, inclina: 0.2 } : { bandas: [0xffffff, 0xffffff, 0xe6f2ff], tinta: 0, borde: 0, sombra: 0, inclina: 0.2 }) : null, h = l ? 6 * l.k + 5 : 0, aire = l && ancho && /[ÁÉÍÓÚÜÑ]/.test(txt!) ? 3 * l.k : 0, yy = ancho ? y + alto / 2 + 6 + h : H - 9;   // (`aire`: an accent has its own room, or it would eat the rim)
+      if (txt && l && ancho) conGrano(u, () => { const m = (palabra(txt, l).width / 2 + 14) * b; poligono(c, [X - m + 5, yy - h, X + m + 5, yy - h, X + m - 5, yy + h + aire, X - m - 5, yy + h + aire], css(TINTA)); });
       // (on a narrow screen the name goes on a dark strip under his face)
-      if (!ancho) { const f = sale(q / 0.12) * (W + 20); poligono(c, [0, H - 66, f, H - 76, f, H + 16, 0, H + 16], css(TINTA)); poligono(c, [0, H - 68, f, H - 78, f, H - 75, 0, H - 65], '#ffffff'); }
-      chispas(c, q, { n: 46, x: X, y, v: [120, 520], ang: [0, 1], g: 240, dur: 0.8, cols: [0xffffff, col.l, ORO[1]], s: 4, semilla: 5 });
+      if (!ancho) conGrano(u, () => { const f = sale(q / 0.12) * (W + 20); poligono(c, [0, H - 76, f, H - 86, f, H - 82, 0, H - 72], '#ffffff'); poligono(c, [0, H - 73, f, H - 83, f, H + 16, 0, H + 16], css(TINTA)); });
       escribe(c, nombre, L, X, y, 0, z);
-      const a = sale((q - 0.08) / 0.14); if (q > 0.08) escribe(c, v.quien ? '¡GOL DE' : '¡GOL!', { k: ancho ? 3 : 2, bandas: [0xffffff, 0xffffff, mezcla(col.l, 0xffffff, 0.4)], tinta: 3, borde: 0, sombra: 3, inclina: 0.2 }, ancho ? X - palabra(nombre, L).width / 2 + 8 + dir * (1 - a) * -60 : lerp(-80, 12, a), ancho ? y - alto / 2 - 30 : 24, -1);
-      // the power that did it, or the time of the goal, on a strip under his name
-      const b = sale((q - 0.18) / 0.14), txt = v.poder ?? v.cuando; if (q > 0.18 && txt) { const l = talla(txt, max - 20, ancho ? [2, 1] : [1], v.poder ? { bandas: [0xffffff, ORO[0], ORO[1]], tinta: 2, borde: 0, sombra: 0, inclina: 0.2 } : { bandas: [0xffffff, 0xffffff, 0xe6f2ff], tinta: 0, borde: 0, sombra: 0, inclina: 0.2 }), m = (palabra(txt, l).width / 2 + 14) * b, yy = ancho ? y + alto / 2 + 26 : H - 9, h = 6 * l.k + 5; poligono(c, [X - m + 5, yy - h, X + m + 5, yy - h, X + m - 5, yy + h, X - m - 5, yy + h], css(TINTA, 0.9)); if (b > 0.85) escribe(c, txt, l, X, yy); }
+      const a = sale((q - 0.08) / 0.14); if (q > 0.08) escribe(c, v.quien ? '¡GOL DE' : '¡GOL!', { k: ancho ? 3 : 2, bandas: [0xffffff, 0xffffff, mezcla(col.l, 0xffffff, 0.4)], tinta: 3, borde: 0, sombra: 3, inclina: 0.2 }, ancho ? X - palabra(nombre, L).width / 2 + 8 + dir * (1 - a) * -60 : lerp(-80, 12, a), ancho ? y - alto / 2 - 34 - tilde : 24, -1);
+      if (txt && l && b > 0.85) escribe(c, txt, l, X, yy + aire);
     }
-    c.restore(); if (!v.suave && t < 0.09) { c.fillStyle = `rgba(255,255,255,${1 - t / 0.09})`; c.fillRect(0, 0, W, H); }
+    if (ancho) gigante();
+    c.restore(); if (!v.suave && t < 0.13) conGrano(u, () => destello(c, 1.3 * (1 - t / 0.13), 0xffffff, x, H * 0.44));
   }
 
   // ---------------------------------------------------------------- the stand, the scoreboard and the party
@@ -83,19 +95,19 @@ export class Tablero {
     this.cartelera(c, t, n, W);
     // the boards in the colour of the team that scored, and the floor of the kingdom
     caja(c, css(TINTA), 0, valla - 2, W, 30); caja(c, css(col.c), 0, valla, W, 26); caja(c, css(col.l), 0, valla, W, 2); caja(c, css(col.d), 0, valla + 23, W, 3);
-    const L = { k: 1, bandas: [0xffffff, 0xffffff, 0xe6f2ff], tinta: 1, borde: 0, sombra: 0, inclina: 0 } as const, frase = palabra(`¡GOOOL!   ${(v.team ? v.away : v.home).toUpperCase()}   ${this.animo()}   `, { ...L, k: 2 }), off = Math.round(t * 70) % frase.width; for (let x = -off; x < W; x += frase.width) c.drawImage(frase, x, valla + 13 - Math.round(frase.height / 2) + 1);
+    const L = { k: 1, bandas: [0xffffff, 0xffffff, 0xe6f2ff], tinta: 1, borde: 0, sombra: 0, inclina: 0, suelta: true } as const, frase = palabra(`¡GOOOL!   ${(v.team ? v.away : v.home).toUpperCase()}   ${this.animo()}   `, { ...L, k: 2 }), off = Math.round(t * 70) % frase.width; for (let x = -off; x < W; x += frase.width) c.drawImage(frase, x, valla + 13 - Math.round(frase.height / 2) + 1);
     const [cl, os, or] = piso(v.kingdom); for (let y = suelo, i = 0; y < H + 12; i++) { const h = 7 + i * 5; caja(c, css(i % 2 ? os : cl), 0, y, W, h); y += h; } caja(c, css(or), 0, suelo, W, 2); trama(c, 0x0b0724, 0.35, 0, suelo + 2, W, 3); caja(c, 'rgba(255,255,255,.75)', 0, H - 7, W, 3);
     // they run in from the left and meet in front of it
     const Y = H - 13, corre = (lag: number, fin: number): number => lerp(-90, fin, clamp01((t - T.tablero + 0.12 - lag) / (T.junta - T.tablero + 0.12 - lag))), sep = Math.max(82, W * 0.21);
     const pon1 = (A: Actor, x: number, y: number, k: number, i: number): void => { const u = t - T.junta - i * 0.09, salta = u > 0, m = salta ? cual(A, 'goal_jump_down', 'nk_banzai_down', 'celebrate_down') : cual(A, 'goal_run_right', 'run_right'), alto = salta && !A.meta.anims.goal_jump_down ? Math.abs(Math.sin(u * 6.5)) * 9 * k : 0; sombra(c, x, y + k, 13 * k, 2 * k, 0.4); pon(c, A, m, pose(m, salta ? u : t + i * 0.2), x, y - alto, k); };
     (v.mates ?? []).slice(0, 2).forEach((A, i) => pon1(A, corre(0.1 + i * 0.12, W / 2 + (i ? sep : -sep)), Y - 9, 2, i + 1));
-    const hx = corre(0, W / 2); if (v.hero) { if (t > T.junta) fugas(c, W / 2, Y - 58, 86 + Math.sin(t * 20) * 3, 22, Math.floor(t * 12), 'rgba(255,255,255,.3)', 7); pon1(v.hero, hx, Y, 3, 0); }
+    const hx = corre(0, W / 2); if (v.hero) { const f = t - T.junta; if (f > 0 && f < 0.3) fugas(c, W / 2, Y - 58, 80 + (f / 0.3) ** 1.5 * W * 0.6, 22, Math.floor(f * 24), '#ffffff', 5); pon1(v.hero, hx, Y, 3, 0); }
     // dust of the run, and paper from two cannons when the number changes and when they meet
-    if (t < T.junta) for (let i = 0; i < 5; i++) { const w = 9 - i, x = hx - 34 - i * 15 - ((t * 200) % 12); caja(c, css(or, 0.75 - i * 0.12), x, Y - 5 - i * 2, w, w - 2); }
+    if (t < T.junta) for (let i = 0; i < 5; i++) { const w = 9 - i, x = hx - 34 - i * 15 - ((t * 200) % 12); caja(c, css(mezcla(or, 0xffffff, 0.45 - i * 0.08)), x, Y - 5 - i * 2, w, w - 2); }
     chispas(c, t - T.junta, { n: 22, x: W / 2, y: Y + 1, v: [60, 230], ang: [0.55, 0.95], g: 420, dur: 0.6, cols: [or, 0xffffff], s: 4, semilla: 3 });
     const papel = [col.l, col.c, 0xffffff, ORO[1]]; for (const [i, a] of [n, n - 0.6, n - 1.3].entries()) for (const s of [0, 1]) chispas(c, a, { n: 34, x: s ? W + 4 : -4, y: H * 0.72, v: [260, 1000], ang: s ? [0.55, 0.7] : [0.8, 0.95], g: 300, dur: 1.9, cols: papel, f: 'papel', semilla: 11 + i * 5 + s });
     if (n > 0) for (let i = 0; i < 34; i++) { const y = ((azar(i * 3) * (H + 40) + n * (46 + azar(i) * 40)) % (H + 40)) - 20; if (y < n * 190) caja(c, css(papel[i % 4]), azar(i * 7) * W + Math.sin(n * 3 + i) * 7, y, 2 + (i % 2), Math.floor(n * 8 + i) % 3 ? 3 : 1); }
-    c.restore(); if (!v.suave && n >= 0 && n < 0.1) { c.fillStyle = `rgba(255,255,255,${0.75 * (1 - n / 0.1)})`; c.fillRect(0, 0, W, H); }
+    c.restore(); if (!v.suave && n >= 0 && n < 0.12) destello(c, 1.1 * (1 - n / 0.12), 0xffffff, W / 2 + (v.team ? 1 : -1) * Math.min(W - 22, 316) * 0.155, 54);
   }
   /** What the boards say, from what the goal does to the match. */
   private animo(): string {
@@ -126,7 +138,7 @@ export class Tablero {
     this.numero(c, '-', W / 2, cy + 3, 4, () => 1, 0);
     // between the two names, whoever scored and when (under the numbers the hair of whoever celebrates would cover it)
     const pie = [v.quien.toUpperCase(), v.cuando].filter(Boolean).join('  '), P = { k: 1, bandas: [0xffd447, 0xffb020, 0xffb020], tinta: 0, borde: 0, sombra: 0, inclina: 0 } as const; if (n > 0.1 && pie) escribe(c, pie, P, W / 2, y + 16);
-    const cx = W / 2 + (v.team ? paso : -paso); chispas(c, n, { n: 52, x: cx, y: cy, v: [90, 460], ang: [0, 1], g: 320, dur: 1, cols: [0xffffff, 0xffe9a0, 0xffb020, 0xff7a1e], s: 4, semilla: 21 }); if (n >= 0 && n < 0.16) estallido(c, cx, cy, 30 + n * 260, 12, 0.3, `rgba(255,255,255,${0.9 - n * 5})`, 0.6);
+    const cx = W / 2 + (v.team ? paso : -paso); chispas(c, n, { n: 52, x: cx, y: cy, v: [90, 460], ang: [0, 1], g: 320, dur: 1, cols: [0xffffff, 0xffe9a0, 0xffb020, 0xff7a1e], s: 4, semilla: 21 }); if (n >= 0 && n < 0.12) estallido(c, cx, cy, 30 + n * 260, 12, 0.3, '#ffffff', n < 0.06 ? 0.6 : 0.4);
   }
   /** A number in lamps. `luz`: 0 dead, 1 lit if the digit says so, 2 lit anyway, 3 white anyway. `calor`: 1 white hot, 0 amber. */
   private numero(c: C, txt: string, cx: number, cy: number, s: number, luz: (i: number) => number, calor: number): void {

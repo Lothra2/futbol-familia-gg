@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
 import { PITCH, MID, SY, GY } from '../../src/core/field';
 const PITCH_D = PITCH.d;
 /** The y of the old 160-deep side-view pitch on the new deep one: Y for places on the field, A for places across the goal mouth. */
@@ -48,4 +50,24 @@ export function pressPass(m: Match, p: Player, hold: number, extra: Partial<Inpu
   for (let i = 0; i < n; i++) { p.input = inp({ ...extra, pass: true }); step(m); }
   p.input = inp(extra); step(m);
   p.input = inp();
+}
+/** Minimal PNG reader for 8-bit RGBA without interlacing (what the sprite builders write). */
+export function readPng(path: string): { w: number; h: number; px: Uint8Array } {
+  const d = readFileSync(path);
+  const w = d.readUInt32BE(16), h = d.readUInt32BE(20);
+  if (d[24] !== 8 || d[25] !== 6 || d[28] !== 0) throw new Error(`${path}: expected 8-bit RGBA, no interlace`);
+  const parts: Buffer[] = [];
+  for (let o = 8; o < d.length;) { const n = d.readUInt32BE(o), t = d.toString('latin1', o + 4, o + 8); if (t === 'IDAT') parts.push(d.subarray(o + 8, o + 8 + n)); o += 12 + n; }
+  const raw = inflateSync(Buffer.concat(parts)), bpp = 4, stride = w * bpp, out = new Uint8Array(h * stride);
+  for (let y = 0; y < h; y++) {
+    const f = raw[y * (stride + 1)], src = y * (stride + 1) + 1, dst = y * stride;
+    for (let i = 0; i < stride; i++) {
+      const x = raw[src + i], a = i >= bpp ? out[dst + i - bpp] : 0, b = y ? out[dst - stride + i] : 0, c = i >= bpp && y ? out[dst - stride + i - bpp] : 0;
+      let v = x;
+      if (f === 1) v = x + a; else if (f === 2) v = x + b; else if (f === 3) v = x + ((a + b) >> 1);
+      else if (f === 4) { const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c); v = x + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c); }
+      out[dst + i] = v & 255;
+    }
+  }
+  return { w, h, px: out };
 }

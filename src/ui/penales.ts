@@ -3,7 +3,7 @@ import { PEN, tally } from '../core/penalties';
 import type { Pen } from '../core/state';
 import { filasDe } from '../view/caras';
 import { GRADA, grada, luces, piso, tribuna } from './tribuna';
-import { LADOS, ORO, TINTA, aire, azar, balon, caja, cara, chispas, clamp01, css, cual, entra, escribe, estallido, fugas, lerp, mezcla, palabra, planta, poligono, pon, pose, rebasa, sacude, sale, silueta, sombra, talla, trama, velo, type Actor, type C } from './lienzo';
+import { LADOS, ORO, TINTA, aire, azar, balon, banda, caja, cara, chispas, clamp01, conGrano, css, cual, destello, entra, escribe, estallido, fugas, granoDeGigante, lerp, mezcla, palabra, planta, poligono, pon, pose, poster, rebasa, recorte, sacude, sale, silueta, sombra, talla, trama, type Actor, type C } from './lienzo';
 
 /** The shootout seen from behind the shooter, on a canvas that fills the window: the stand of the two teams, the goal head on, the keeper between
  *  the posts and the shooter with his back to us, bigger because he is closer. Before each kick the two faces look at each other on a card. The
@@ -59,6 +59,8 @@ const MANOS = [[8, 20], [21, 18], [21, 22], [21, 24], [21, 23], [21, 18], [21, 1
 
 /** When the word of a save comes: the ball in his arms and the fall are seen first (s). */
 const SALVA = 0.26;
+/** When the strip of the winner crosses the goal (s after the kick). */
+const CINTA = 0.85;
 export class Penales {
   private red: HTMLCanvasElement | null = null; private redK = ''; private suelo: HTMLCanvasElement | null = null; private sueloK = '';
 
@@ -85,14 +87,14 @@ export class Penales {
     { const n = Math.floor(reloj * 20) % 8; if (paso === 'aim' || paso === 'ready') grada(v.reino, (n >> 2) as 0 | 1, 'cheer', n & 3); }
     if (paso === 'ready') this.duelo(c, v, G, t, reloj); this.palabras(c, v, G, reloj, fin); this.tanteo(c, v, reloj);
     // (whoever has saved it is in front of the word: it is his)
-    if (ataja && fin > SALVA && pen.winner === null) this.portero(c, v, G, reloj);
+    if (ataja && fin > SALVA && (pen.winner === null || fin < CINTA)) this.portero(c, v, G, reloj);
     if (paso === 'aim' && v.humano) this.ayuda(c, v, G, reloj);
-    if (!v.suave) { const f = vuela >= 0 && vuela < 0.02 ? 0.55 : gol && t < 0.1 ? 0.8 * (1 - t / 0.1) : 0; if (f > 0) { c.fillStyle = `rgba(255,255,255,${f})`; c.fillRect(0, 0, W, H); } }
+    if (!v.suave) { const f = vuela >= 0 && vuela < 0.02 ? 0.55 : gol && t < 0.1 ? 0.8 * (1 - t / 0.1) : 0; destello(c, f); }
   }
 
   // ---------------------------------------------------------------- the place
   private cartel(c: C, v: VistaPen, G: Sitio, y: number, t: number): void {
-    const k = col(v, 1), fam = col(v, 0), L = { k: 1, bandas: [0xffffff, 0xffffff, 0xe6f2ff], tinta: 1, borde: 0, sombra: 0, inclina: 0 } as const;
+    const k = col(v, 1), fam = col(v, 0), L = { k: 1, bandas: [0xffffff, 0xffffff, 0xe6f2ff], tinta: 1, borde: 0, sombra: 0, inclina: 0, suelta: true } as const;
     caja(c, css(TINTA), -10, y - 1, G.W + 20, 19); for (const s of [0, 1]) { const q = s ? k : fam, x = s ? G.cx : -10, w = s ? G.W - G.cx + 10 : G.cx + 10; caja(c, css(q.c), x, y, w, 16); caja(c, css(q.l), x, y, w, 1); caja(c, css(q.d), x, y + 14, w, 2); }
     const f = palabra('PENALES     COPA DE LOS CUATRO REINOS     FAMILIA GG     ', L), off = Math.round(t * 22) % f.width; for (let x = -off; x < G.W; x += f.width) c.drawImage(f, x, y + 8 - (f.height >> 1));
   }
@@ -170,7 +172,7 @@ export class Penales {
     let p = agacha && fin < 0 ? 0 : Math.min(ult, fin < 0 ? 1 + Math.min(3, Math.floor(q * 6)) : fin < 0.1 ? 5 : fin < 0.18 ? 6 : 7); while (fin < 0 && p > 0 && p < ult && H[p][1] * K > hz + 12 && q > 0.5) p++;
     const alza = Math.max(0, hz - H[p][1] * K) * (fin < 0 ? Math.sin(Math.min(1, q * 1.05) * Math.PI * 0.5) : Math.max(0, 1 - (fin / 0.2) ** 2)), x = lerp(x0, G.cx + hx - dir * H[Math.min(p || 1, ult)][0] * K, fin < 0 ? u : 1) + (fin > 0 ? dir * Math.min(1, fin / 0.25) * 5 * K * (atajo ? 0.4 : 1) : 0);
     if (fin > (atajo ? 0.5 : 0.75)) { if (pen.outcome === 'goal') { const s = cual(A, 'sad_down', 'nk_sad_right', 'idle_down'); sombra(c, x, pie, 12 * K, 2 * K, 0.4); pon(c, A, s, pose(s, fin), x, pie, K); } else this.festeja(c, A, v, x, pie, K, reloj, fin); return; }
-    sombra(c, x, pie, 15 * K, 2 * K, 0.4); if (fin < 0 && q > 0.08 && q < 0.95) for (let i = 2; i; i--) silueta(c, A, m, p, x - dir * i * 9 * (1 - q * 0.6), pie - alza + i * 3 * (1 - q), dir * K, col(v, (1 - pen.turn) as 0 | 1).l, 0.36 / i);
+    sombra(c, x, pie, 15 * K, 2 * K, 0.4); if (fin < 0 && q > 0.08 && q < 0.95) for (let i = 2; i; i--) silueta(c, A, m, p, x - dir * i * 9 * (1 - q * 0.6), pie - alza + i * 3 * (1 - q), dir * K, mezcla(col(v, (1 - pen.turn) as 0 | 1).l, col(v, (1 - pen.turn) as 0 | 1).d, 0.35 * i));
     pon(c, A, m, p, x, pie - alza, dir * K);
   }
   private festeja(c: C, A: Actor, v: VistaPen, x: number, y: number, K: number, reloj: number, t: number): void {
@@ -226,44 +228,48 @@ export class Penales {
   /** Before each kick: the one who kicks and the one in the goal, face to face, each on the colour of his team. */
   private duelo(c: C, v: VistaPen, G: Sitio, t: number, reloj: number): void {
     const { W, H, cx } = G, { pen } = v, e = sale((t - 0.06) / 0.2), s = entra((t - (PEN.ready - 0.28)) / 0.24), ab = (1 - e) + s; if (ab >= 1) return;
-    const y0 = G.gy + 8, y1 = H + 8, ym = (y0 + y1) / 2, corte = (y: number): number => cx + (ym - y) * 0.42, otro = (1 - pen.turn) as 0 | 1, k3 = H >= 300 ? 4 : 3;
+    const y0 = G.gy + 8, y1 = H + 8, ym = (y0 + y1) / 2, corte = (y: number): number => cx + (ym - y) * 0.42, otro = (1 - pen.turn) as 0 | 1, k3 = H >= 300 ? 4 : 3, grano = granoDeGigante(k3), ancho = W >= 400, pie = ancho ? 0 : 22;
     for (const [i, A] of [v.tira, v.ataja].entries()) {
-      const eq = i ? otro : pen.turn, k = col(v, eq), dx = Math.round((i ? 1 : -1) * ab * (W / 2 + 70)), izq = i ? corte(y0) : -80, der = i ? W + 80 : corte(y0), iy = i ? corte(y1) : -80, dy = i ? W + 80 : corte(y1);
-      c.save(); c.translate(dx, 0); c.beginPath(); for (let y = y0; y < Math.min(H, y1); y++) { const a = Math.round(lerp(izq, iy, (y - y0) / (y1 - y0))), b = Math.round(lerp(der, dy, (y - y0) / (y1 - y0))); c.rect(a, y, b - a, 1); } c.clip();
-      caja(c, css(k.c), -90, y0, W + 180, y1 - y0); const f = i ? W - W * 0.17 : W * 0.17; estallido(c, f, ym + 6, H * 0.4, 14, reloj * 0.5 * (i ? -1 : 1), css(k.l, 0.6), 0.72);
-      aire(c, reloj, y0, y1, i ? -520 : 520, 11, css(0xffffff, 0.3), 70, 2); velo(c, k.d, -90, W + 180, ym, y1, 0.85);
-      // his name on a dark strip at the foot (under the face on a narrow screen, by its side on a wide one), and what he does over it
-      const ancho = W >= 400, pie = ancho ? 0 : 22;
-      if (A) { const perro = A.id.includes('thor'), g = cara(A, 'furia', k3, perro ? 22 : filasDe(A.meta, ancho ? 28 : 25, 5)); planta(c, g, f + (perro ? (i ? 1 : -1) * 7 * k3 : 0), H - pie + (perro ? 2 : 6) + Math.round(Math.abs(Math.sin(reloj * 9)) * -2), !!i); }
-      if (!ancho) { caja(c, css(TINTA), -90, H - pie, W + 180, pie + 10); caja(c, css(k.l), -90, H - pie, W + 180, 1); }
-      const n = v.nombres[i].toUpperCase(), m = i ? -1 : 1, L = talla(n, ancho ? W * 0.355 - 58 : W / 2 - 16, ancho ? [3, 2, 1] : [2, 1], { bandas: [0xffffff, mezcla(ORO[0], k.l, 0.2), ORO[1]], tinta: ancho ? 3 : 1, borde: 0, sombra: ancho ? 3 : 0, inclina: 0.2 }), x = ancho ? (i ? W : 0) + m * (W * 0.17 + 45) : (i ? W : 0) + m * W * 0.24, z = t > 0.2 && t < 0.28 ? 1.15 : 1;
-      escribe(c, i ? 'ATAJA' : 'PATEA', { k: 1, bandas: [0xffffff, 0xffffff, mezcla(k.l, 0xffffff, 0.4)], tinta: 2, borde: 0, sombra: 0, inclina: 0 }, ancho ? x : (i ? W : 0) + m * (W * 0.17 + 52), ancho ? ym - 14 : y0 + 13, i ? 1 : -1); escribe(c, n, L, x, ancho ? ym + 12 : H - pie / 2 - 1, ancho ? (i ? 1 : -1) : 0, z); c.restore();
+      const eq = i ? otro : pen.turn, k = col(v, eq), dir = i ? -1 : 1, f = Math.round(i ? W - W * 0.17 : W * 0.17);
+      c.save(); c.translate(Math.round(-dir * ab * (W / 2 + 70)), 0);
+      conGrano(grano, () => recorte(c, y0, y1, i ? corte : () => -80, i ? () => W + 80 : corte, () => {
+        poster(c, { col: k, x: -90, w: W + 180, y0, y1: y1 + 6, cx: f, cy: ym - 4, r: H * 0.42, n: 14, giro: reloj * 0.5 * dir, fase: reloj * 90, dir, ancho: 15, desde: lerp(ym, y1, 0.3) }, () => aire(c, reloj, y0, y1, 520 * dir, 9, css(mezcla(k.c, 0xffffff, 0.35)), 70, 2));
+        if (A) { const perro = A.id.includes('thor'), g = cara(A, 'furia', perro ? 22 : filasDe(A.meta, ancho ? 28 : 25, 5)); planta(c, g, f + (perro ? -dir * 7 * k3 : 0), H - pie + (perro ? 2 : 6) + Math.round(Math.abs(Math.sin(reloj * 9)) * -2), !!i, k3); }
+        // his name on a dark strip at the foot (under the face on a narrow screen, by its side on a wide one), and what he does over it
+        if (!ancho) { caja(c, css(TINTA), -90, H - pie, W + 180, pie + 10); caja(c, css(k.l), -90, H - pie, W + 180, grano); }
+      }));
+      const n = v.nombres[i].toUpperCase(), m = i ? -1 : 1, L = talla(n, ancho ? W * 0.355 - 58 : W / 2 - 16, ancho ? [3, 2, 1] : [2, 1], { bandas: [0xffffff, mezcla(ORO[0], k.l, 0.2), ORO[1]], tinta: ancho ? 3 : 1, borde: 0, sombra: ancho ? 3 : 0, inclina: 0.2 }), x = ancho ? (i ? W : 0) + m * (W * 0.17 + 45) : (i ? W : 0) + m * W * 0.24, z = t > 0.2 && t < 0.26 ? 1.5 : 1;
+      escribe(c, i ? 'ATAJA' : 'PATEA', { k: 1, bandas: [0xffffff, 0xffffff, mezcla(k.l, 0xffffff, 0.4)], tinta: 2, borde: 0, sombra: 0, inclina: 0 }, ancho ? x : (i ? W : 0) + m * (W * 0.17 + 52), ancho ? ym - 14 : y0 + 19, i ? 1 : -1); escribe(c, n, L, x, ancho ? ym + 12 : H - pie / 2 - 1, ancho ? (i ? 1 : -1) : 0, z); c.restore();
     }
     // the edges of the card and the line that splits it
-    if (ab < 0.02) { poligono(c, [corte(y0) - 3, y0, corte(y0) + 3, y0, corte(y1) + 3, y1, corte(y1) - 3, y1], '#ffffff'); caja(c, css(TINTA), 0, y0 - 5, W, 2); caja(c, '#ffffff', 0, y0 - 3, W, 3); if (t < 0.4) estallido(c, cx, ym, 34 * (1 - (t - 0.26) * 5), 10, t * 6, '#ffffff'); }
+    if (ab < 0.02) conGrano(grano, () => { banda(c, y0, y1, (y) => corte(y) - 3, (y) => corte(y) + 3, '#ffffff'); caja(c, css(TINTA), 0, y0 - grano * 2, W, grano); caja(c, '#ffffff', 0, y0 - grano, W, grano); if (t < 0.4) estallido(c, cx, ym, 34 * (1 - (t - 0.26) * 5), 10, t * 6, '#ffffff'); });
   }
 
   /** The word of each moment, over the goal. */
   private palabras(c: C, v: VistaPen, G: Sitio, t: number, fin: number): void {
-    const { pen } = v, W = G.W, ks: readonly (2 | 3 | 4)[] = W >= 400 ? [4, 3, 2] : [3, 2], pon1 = (txt: string, q: number, y: number, b: Tonos, ks1: readonly (1 | 2 | 3 | 4)[] = ks): void => {
-      if (q < 0) return; const L = talla(txt, W - 26, ks1, { bandas: b, tinta: 4, borde: 2, sombra: 3, inclina: 0.2 }); escribe(c, txt, L, G.cx + (q < 0.3 && !v.suave ? Math.round(Math.sin(q * 90) * 3) : 0), y, 0, q < 0.05 ? 2 : q < 0.09 ? 1.3 : 1); };
-    const alto = G.top + 17;
+    const { pen } = v, W = G.W, ks: readonly (2 | 3 | 4)[] = W >= 400 ? [4, 3, 2] : [3, 2], mide = (txt: string, b: Tonos, ks1: readonly (1 | 2 | 3 | 4)[]): ReturnType<typeof talla> => talla(txt, W - 26, ks1, { bandas: b, tinta: 4, borde: 2, sombra: 3, inclina: 0.2 }), pon1 = (txt: string, q: number, y: number, b: Tonos, ks1: readonly (1 | 2 | 3 | 4)[] = ks, aire = 0): void => {
+      // (`aire`: the side it moves to, all it can, so as not to cover who is under it)
+      if (q < 0) return; const L = mide(txt, b, ks1), corre = aire * Math.max(0, Math.min(G.gw * 0.42, W / 2 - palabra(txt, L).width / 2 - 10)); escribe(c, txt, L, G.cx + Math.round(corre) + (q < 0.3 && !v.suave ? Math.round(Math.sin(q * 90) * 3) : 0), y, 0, q < 0.05 ? 2 : q < 0.09 ? 1.3 : 1); };
+    // (just under the board: the keeper is seen whole below it. The first word takes the place of the board, where there is nothing to tell yet)
+    const alto = Math.max(G.top + 9, W >= 400 ? 62 : 57);
     if (pen.step === 'ready') {
-      if (!pen.practice && pen.kicks[0].length + pen.kicks[1].length === 0) pon1('¡PENALES!', pen.t - 0.1, alto, ORO);
-      else if (pen.decisive) pon1(pen.decisive === 'win' ? '¡PARA GANAR!' : '¡SI FALLA SE ACABA!', pen.t - 0.25, alto, pen.decisive === 'win' ? ORO : [0xffffff, 0xffb0a0, 0xff3a3a], [3, 2]);
+      if (estreno(pen)) pon1('¡PENALES!', pen.t - 0.1, 33, ORO);
+      else if (pen.decisive) pon1(pen.decisive === 'win' ? '¡PARA GANAR!' : '¡SI FALLA SE ACABA!', pen.t - 0.25, G.gy - 8, pen.decisive === 'win' ? ORO : [0xffffff, 0xffb0a0, 0xff3a3a], [3, 2]);
       return;
     }
-    if (fin < 0) return; const o = pen.outcome, gana = pen.winner, atajo = o === 'saved', k = col(v, (atajo ? 1 - pen.turn : pen.turn) as 0 | 1);
-    // whoever saved it comes up from the corner, giant and shouting
-    if (atajo && v.ataja && gana === null) { const A = v.ataja, perro = A.id.includes('thor'), u = rebasa((fin - 0.28) / 0.22), g = cara(A, 'grito', W >= 400 ? 6 : 4, perro ? 22 : filasDe(A.meta, 26, 5)), x = W >= 400 ? W * 0.8 : W * 0.76; if (fin > 0.28) { estallido(c, x, G.H - g.height * 0.4, g.height * 0.8 * u, 16, t * 0.6, css(k.l, 0.55), 0.72); planta(c, g, x, G.H + g.height * (1 - u) + (Math.floor(t * 24) % 2), true); } }
-    if (gana !== null && fin > 0.85) { const q = fin - 0.85, n = v.equipos[gana].toUpperCase(); poligono(c, [0, alto - 26, W, alto - 34, W, alto + 30, 0, alto + 38].map((z, i) => (i % 2 ? alto + (z - alto) * Math.min(1, q / 0.1) : z)), css(TINTA, 0.86)); pon1(gana === 0 ? '¡GANA LA FAMILIA!' : `¡GANAN LOS ${n}!`, q, alto, gana === 0 ? ORO : [0xffffff, col(v, 1).l, col(v, 1).c], W >= 400 ? [4, 3, 2] : [2, 1]); return; }
+    if (fin < 0) return; const o = pen.outcome, gana = pen.winner, atajo = o === 'saved';
+    // whoever saved it comes up from the corner, giant and shouting. When a miss is what ends it, the one who was in the goal
+    if (v.ataja && (atajo || (gana !== null && o !== 'goal'))) { const A = v.ataja, k = col(v, (1 - pen.turn) as 0 | 1), t0 = atajo ? 0.28 : CINTA + 0.05, perro = A.id.includes('thor'), u = rebasa((fin - t0) / 0.22), g = cara(A, 'grito', perro ? 22 : filasDe(A.meta, 26, 5)), K0 = W >= 400 ? 6 : 4, K = gana === null ? K0 : Math.max(3, Math.min(K0, Math.floor((G.H - alto - 38) / (g.height - 4)))), gh = g.height * K, x = W >= 400 ? W * 0.8 : W * 0.76; if (fin > t0) { conGrano(granoDeGigante(K), () => { const y = G.H - gh * 0.42; for (const [q, tono] of [[0.9, TINTA], [0.84, mezcla(k.c, k.l, 0.6)], [0.64, mezcla(k.l, 0xffffff, 0.6)]] as const) estallido(c, x, y, gh * q * u, 16, t * 0.6, css(tono), 0.7); }); planta(c, g, x, G.H + gh * (1 - u) + (Math.floor(t * 24) % 2), true, K); } }
+    if (gana !== null && fin > CINTA) { const q = fin - CINTA, txt = gana === 0 ? '¡GANA LA FAMILIA!' : `¡GANAN LOS ${v.equipos[gana].toUpperCase()}!`, b: Tonos = gana === 0 ? ORO : [0xffffff, col(v, 1).l, col(v, 1).c], ks1 = W < 400 ? [2, 1] as const : /[ÁÉÍÓÚÑ]/.test(txt) ? [3, 2] as const : [4, 3, 2] as const, h = 5 * mide(txt, b, ks1).k + 10, a = Math.min(1, q / 0.1), tira = (m: number, tono: string): void => poligono(c, [0, alto - (h - 4 + m) * a, W, alto - (h + 4 + m) * a, W, alto + (h + m) * a, 0, alto + (h + 8 + m) * a], tono);
+      // (a word with an accent is a size smaller: the accent has to fit under the board)
+      tira(3, css(col(v, gana).l)); tira(0, css(TINTA)); pon1(txt, q, alto, b, ks1); return; }
     const [txt, b]: [string, Tonos] = o === 'goal' ? ['¡GOOOOL!', ORO] : atajo ? ['¡ATAJADA!', [0xffffff, 0xd8f4ff, 0x7be3ff]] : o === 'post' ? ['¡POSTE!', [0xffffff, 0xffe9a8, 0xffb020]] : ['¡AFUERA!', [0xffffff, 0xffc8c0, 0xff6a5a]];
-    pon1(txt, fin - (o === 'goal' ? 0.24 : atajo ? SALVA : 0.12), alto - (atajo ? 5 : 0), b);
+    pon1(txt, fin - (o === 'goal' ? 0.24 : atajo ? SALVA : 0.12), alto, b, ks, o === 'goal' ? 0 : -Math.sign(ladoX(G, pen.diveY)));
   }
 
   /** The electric board of the shootout: each team with a lamp for every kick, and the goals in the middle. */
   private tanteo(c: C, v: VistaPen, t: number): void {
-    const { pen } = v, W = c.canvas.width; if (pen.practice) return; const w = Math.min(W - 78, 268), h = 29, x = Math.round((W - w) / 2), y = 4, { goals } = tally(pen), n = Math.max(3, pen.kicks[0].length + (pen.turn === 0 && pen.step !== 'result' ? 1 : 0), pen.kicks[1].length + (pen.turn === 1 && pen.step !== 'result' ? 1 : 0)), ve = Math.min(n, 5), de = n - ve;
+    const { pen } = v, W = c.canvas.width; if (pen.practice || estreno(pen)) return; const w = Math.min(W - 78, 268), h = 29, x = Math.round((W - w) / 2), y = 4, { goals } = tally(pen), n = Math.max(3, pen.kicks[0].length + (pen.turn === 0 && pen.step !== 'result' ? 1 : 0), pen.kicks[1].length + (pen.turn === 1 && pen.step !== 'result' ? 1 : 0)), ve = Math.min(n, 5), de = n - ve;
     caja(c, css(TINTA), x - 2, y - 2, w + 4, h + 4); caja(c, '#8a91b0', x - 1, y - 1, w + 2, h + 2); caja(c, '#c9cfe4', x - 1, y - 1, w + 2, 1); caja(c, css(TINTA), x + 1, y + 1, w - 2, h - 2); caja(c, '#120f1e', x + 2, y + 2, w - 4, h - 4);
     const cx = x + w / 2, num = `${goals[0]}-${goals[1]}`, N = { k: 2, bandas: [0xffe9a0, 0xffb020, 0xff8a1e], tinta: 0, borde: 0, sombra: 0, inclina: 0 } as const; caja(c, '#241c12', cx - 27, y + 3, 54, h - 6); escribe(c, num, N, cx, y + h / 2);
     for (const s of [0, 1] as const) {
@@ -278,5 +284,7 @@ export class Penales {
     }
   }
 }
+/** The first moment of a shootout, when it says what is coming. */
+const estreno = (pen: Pen): boolean => !pen.practice && pen.step === 'ready' && pen.kicks[0].length + pen.kicks[1].length === 0;
 /** Whether the ball of a save or of the post is still farther than the shooter. */
 const proyecta = (B: Bola, G: Sitio): boolean => B.suelo < proy(G, 0, 0, PUNTO).suelo - 4;

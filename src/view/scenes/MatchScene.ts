@@ -38,6 +38,7 @@ import { setHora } from '../Sombra';
 import { Chispas, TONOS } from '../estela';
 import { WORLDS } from '../worlds';
 import { Poder, type Escena } from '../Poder';
+import { Corte } from '../Corte';
 import { Franja, SUBE } from '../Franja';
 import { letrero } from '../letras';
 import { POWER_COL } from '../ballmoves';
@@ -80,7 +81,7 @@ export class MatchScene extends Phaser.Scene {
   private stars!: Chispas;
   /** The show of the powers (view/Poder.ts), the strip with the giant face, and the slow motion of the biggest moments: how much is left of it
    *  (s of the clock on the wall) and how fast the match runs meanwhile. */
-  private poder!: Poder; private franja!: Franja; private lento = { t: 0, k: 1 }; private vuela: Match['flight'] = null;
+  private poder!: Poder; private franja!: Franja; private corte!: Corte; private lento = { t: 0, k: 1 }; private vuela: Match['flight'] = null;
   /** How many px the camera has gone up to make room for the strip at the top, and what waits its turn (s): the strip of a goal, after the explosion. */
   private sube = 0; private cola: { t: number; f: () => void }[] = [];
   /** A person of the team that scored is celebrating: her buttons are her gestures, and only "seguir" (or Q) goes on with the match. */
@@ -105,7 +106,7 @@ export class MatchScene extends Phaser.Scene {
     this.stadium = new TopPitch(this, (this.cfg.stadium ?? 'volcan') as WorldId, this.cfg.time as TimeOfDay | undefined);
     setHora(this.stadium.time);
     this.fx = new Fx(this); this.pfx = new PixelFx(this); this.stars = new Chispas(this);
-    this.poder = new Poder(this); this.poder.suave = !!this.cfg.reducedMotion; this.franja = new Franja(this); this.franja.onCambio = (on) => this.hud?.strip(on); this.lento = { t: 0, k: 1 }; this.vuela = null; this.sube = 0; this.cola = [];
+    this.poder = new Poder(this); this.poder.suave = !!this.cfg.reducedMotion; this.corte = new Corte(this); this.franja = new Franja(this); this.franja.onCambio = (on) => this.hud?.strip(on); this.lento = { t: 0, k: 1 }; this.vuela = null; this.sube = 0; this.cola = [];
     { const w = WORLDS[(this.cfg.stadium ?? 'volcan') as WorldId]; this.fx.grass = w.stripe.map((c) => Phaser.Display.Color.HexStringToColor(c).color) as [number, number]; }
     this.weather = new WeatherView(this, m.weather, m.ball.wind ?? 0);
     for (const p of m.players) {
@@ -185,12 +186,12 @@ export class MatchScene extends Phaser.Scene {
       const B = T_ES.banners;
       if (!this.cfg.reducedMotion && !this.cfg.fastForward) this.hitStopFor(e);
       switch (e.k) {
-        case 'goal': this.golDe = this.vuela?.kind ?? null; /* (whoever scored, also a keeper, who does not lead the party) */ this.goalStar = this.ctl.m.lastGoal?.scorer ?? this.ctl.m.players.find((q) => q.cele?.role === 'star')?.id ?? -1; if (this.ctl.m.phase !== 'penalties') this.pending = this.rec.clip(2.8); if (this.ctl.m.phase !== 'penalties') { const v = this.views.find((q) => q.p.id === this.goalStar), f = (): void => { if (v) this.anuncia(v, B.goal, 'grito', v.p.team === 0 ? 0xffb52e : 0xff4a5a, 1.6); else this.hud.banner(B.goal, this.party() ? 1100 : 2200); }; if (this.vuela && !this.cfg.fastForward) this.cola.push({ t: 0.42, f }); else f(); } if (!this.vuela) this.hud.flash(); shakeCamera(this.cam, 0.35); this.stadium.goal(); this.pfx.play('confeti', e.x + (e.x > 480 ? -40 : 40), e.y + 30, 0, { front: true, at: 0.2 }); this.pfx.play('cohete', e.x + (e.x > 480 ? -70 : 70), e.y - 20, 60, { front: true, at: 0.3 }); break;   // (the banner is short when a person is about to celebrate: it must not cover her)
+        case 'goal': this.golDe = this.vuela?.kind ?? null; /* (whoever scored, also a keeper, who does not lead the party) */ this.goalStar = this.ctl.m.lastGoal?.scorer ?? this.ctl.m.players.find((q) => q.cele?.role === 'star')?.id ?? -1; if (this.ctl.m.phase !== 'penalties') this.pending = this.rec.clip(2.8); if (this.ctl.m.phase !== 'penalties') { const v = this.views.find((q) => q.p.id === this.goalStar), f = (): void => { if (v) this.anuncia(v, B.goal, 'grito', v.p.team === 0 ? 0xffb52e : 0xff4a5a, 1.6); else this.hud.banner(B.goal, this.party() ? 1100 : 2200); }; if (this.vuela && !this.cfg.fastForward) this.cola.push({ t: 0.42, f }); else f(); } if (!this.vuela && !this.cfg.reducedMotion && !this.cfg.fastForward) this.corte.destello(wx(e.x, e.y) - this.cam.x, sy(e.y, e.z ?? 0) - this.cam.y, this.franja.grano); shakeCamera(this.cam, 0.35); this.stadium.goal(); this.pfx.play('confeti', e.x + (e.x > 480 ? -40 : 40), e.y + 30, 0, { front: true, at: 0.2 }); this.pfx.play('cohete', e.x + (e.x > 480 ? -70 : 70), e.y - 20, 60, { front: true, at: 0.3 }); break;   // (the banner is short when a person is about to celebrate: it must not cover her)
         case 'throwin': this.hud.banner(B.throwin, 900); break;
         case 'goalkick': this.hud.banner(B.goalkick, 900); break;
         // the corner cuts to the box as Nintendo World Cup does: the screen goes black for an instant and comes back at the corner, with
         // everybody already in his place (the players do not walk there: core/rules.ts)
-        case 'corner': this.hud.banner(B.corner, 900); this.cutFrames = 4; if (!this.cfg.fastForward) this.cameras.main.fadeIn(this.cfg.reducedMotion ? 120 : 340, 0, 0, 0); break;
+        case 'corner': this.hud.banner(B.corner, 900); this.cutFrames = 4; if (!this.cfg.fastForward) this.corte.negro(this.cfg.reducedMotion ? 0.12 : 0.34); break;
         case 'final': this.hud.banner(B.final, 1800); break;
         case 'whistle': if (e.v === 2) this.hud.banner(B.halftime, 1600); else if (e.v === 1 && this.ctl.m.phase === 'kickoff' && this.cfg.cine !== 'off') this.hud.banner(B.kickoff, 1100); break;
         case 'special': { this.stadium.gasp(); const k = KIND_INDEX[e.v ?? 0], v = this.views.find((q) => q.p.id === e.who); if (v && !(this.cfg.training && v.p.team === 1)) this.anuncia(v, T_ES.specials[k] ?? '', 'furia', POWER_COL[k], 0.95); break; }
@@ -277,7 +278,7 @@ export class MatchScene extends Phaser.Scene {
         this.hud.update(m);
         this.stopT += dt; for (const v of this.views) v.frozen(this.hitStop, this.stopT);
         // the flash, the lines, the shake and the strip go on while the players hold the blow
-        this.ctl.acomoda(); this.poder.update(0, dt, this.escena(m), this.scale.width, this.scale.height); this.franja.update(dt); this.haceSitio(dt); this.applyCamera(); this.stadium.update(dt); this.ctl.suelta();
+        this.ctl.acomoda(); this.poder.update(0, dt, this.escena(m), this.scale.width, this.scale.height); this.franja.update(dt); this.corte.update(dt, this.scale.width, this.scale.height); this.haceSitio(dt); this.applyCamera(); this.stadium.update(dt); this.ctl.suelta();
         return;
       }
       // the slow motion of a power that leaves and of one that scores
@@ -314,7 +315,7 @@ export class MatchScene extends Phaser.Scene {
       this.stadium.mira(m.ball, dt * lento); this.stadium.update(dt);
       this.weather.update(dt, this.scale.width, this.scale.height, this.cam.x - this.lastCam.x, this.cam.y - this.lastCam.y); this.lastCam = { x: this.cam.x, y: this.cam.y };
       this.ballView.update(m.flight ? m.flight.kind : null, m.t, m.special ? Math.min(1, m.special.t / m.special.dur) : null, dt * lento, m.special?.kind ?? null);
-      this.llegada(m); this.poder.update(dt * lento, dt, this.escena(m), this.scale.width, this.scale.height); this.franja.update(dt); this.haceSitio(dt);
+      this.llegada(m); this.poder.update(dt * lento, dt, this.escena(m), this.scale.width, this.scale.height); this.franja.update(dt); this.corte.update(dt, this.scale.width, this.scale.height); this.haceSitio(dt);
       for (let i = this.cola.length - 1; i >= 0; i--) if ((this.cola[i].t -= dt) <= 0) this.cola.splice(i, 1)[0].f();
       this.haz.update(this.time.now / 1000);
       this.chargeBar.update(m, dt, this.time.now / 1000, this.franja.tapa ? this.cameras.main.scrollY + this.franja.tapa : null);
@@ -416,7 +417,8 @@ export class MatchScene extends Phaser.Scene {
     services.audio?.play('whoosh'); services.audio?.velo(false);
   }
 
-  /** The words of a hit, Nekketsu style: big pixel letters that jump out of the player and fade. */
+  /** The words of a hit, Nekketsu style: big pixel letters that jump out of the player. They are always of a whole size (small, too big, theirs) and
+   *  they go as they came, never pale. They go over the stars of the blows, that are at 2500: half a word says nothing. */
   private pows: Phaser.GameObjects.Image[] = [];
   /** The ones that shout (a blow, a great moment) are twice as big as the ones that are said. */
   private static DICE = /GUAU|LISTO|GRRR|PÁSALA|TIRA|QUÍTASELA|TOMA|VA!|VOY|ARRIBA|JA JA|MÍA|FUERA|YA!|AY!|ATENTOS|♪/;
@@ -424,22 +426,23 @@ export class MatchScene extends Phaser.Scene {
   /** `serie`: words that come one after the other (doble, triple, chuza): each one takes the place of the last. */
   private pow(x: number, y: number, word: string, color: string, z = 0, who?: number, k: 1 | 2 | 3 = MatchScene.DICE.test(word) ? 1 : 2, serie = ''): void {
     if (!word) return;
-    const key = `pow_${k}_${color}_${word}`, c = parseInt(color.slice(1), 16);
-    if (!this.textures.exists(key)) this.textures.addCanvas(key, letrero(word, { k, bandas: c === 0xffffff ? [0xffffff, 0xffffff, 0xd8e4ff] : [0xffffff, c, c], tinta: 2, sombra: k, inclina: 0.16 }));
-    const t = (serie ? this.pows.find((o) => o.visible && o.name === serie) : undefined) ?? this.pows.find((o) => !o.visible) ?? (this.pows.length < 6 ? this.pows[this.pows.push(this.add.image(0, 0, key).setOrigin(0.5, 1).setDepth(1500)) - 1] : this.pows[0]);
+    const c = parseInt(color.slice(1), 16), de = (n: number): string => { const q = `pow_${n}_${color}_${word}`; if (!this.textures.exists(q)) this.textures.addCanvas(q, letrero(word, { k: n as 1, bandas: c === 0xffffff ? [0xffffff, 0xffffff, 0xd8e4ff] : [0xffffff, c, c], tinta: 2, sombra: n, inclina: 0.16 })); return q; }, key = de(k);
+    const t = (serie ? this.pows.find((o) => o.visible && o.name === serie) : undefined) ?? this.pows.find((o) => !o.visible) ?? (this.pows.length < 6 ? this.pows[this.pows.push(this.add.image(0, 0, key).setOrigin(0.5, 1).setDepth(2600)) - 1] : this.pows[0]);
     this.tweens.killTweensOf(t);
-    t.setTexture(key).setName(serie).setVisible(true).setAlpha(1).setScale(0.5).setPosition(Math.round(wx(x, y)), 0);
+    t.setTexture(key).setName(serie).setVisible(true).setPosition(Math.round(wx(x, y)), 0);
     // over the head of whoever it is about, so that it never covers him (and he may still be going up)
     const v = who === undefined ? this.views.find((q) => Math.abs(q.p.x - x) < 3 && Math.abs(q.p.y - y) < 3) : this.views.find((q) => q.p.id === who), sube = v && v.p.state === 'jump' && v.p.vz > 0 ? Math.round((v.p.vz * v.p.vz) / (2 * T.jumpG) * PZ) : 0;
     t.y = Math.min(Math.round(sy(y, z) - 34), v ? Math.round(v.top) - 2 - sube : 9999);
     // all of it inside the picture: where there is no room over his head, it goes under his feet
     { const w = this.cameras.main.worldView, m = t.width / 2 + 4, baja = Math.round(sy(v?.p.y ?? y)) + t.height + 20; t.x = Math.round(Math.max(w.x + m, Math.min(w.right - m, t.x)));
-      // (nor under the clock and the minimap, that on a phone are at the top)
-      const r = this.hud.techo(this.scale.width), alta = w.y + t.height + (r && t.x + m > w.x + r.x0 && t.x - m < w.x + r.x1 ? r.y + 12 : 24); if (t.y < alta) t.y = v && alta > v.top - sube + 2 && baja < w.bottom - this.inset - 6 ? baja : alta; }
+      // (nor under the clock and the minimap, that on a phone are at the top, nor under the strip of a power)
+      const r = this.hud.techo(this.scale.width), f = this.franja.borde(t.x - m - w.x, t.x + m - w.x), alta = w.y + t.height + Math.max(r && t.x + m > w.x + r.x0 && t.x - m < w.x + r.x1 ? r.y + 12 : 24, f ? f + 18 : 0); if (t.y < alta) t.y = v && alta > v.top - sube + 2 && baja < w.bottom - this.inset - 6 ? Math.max(alta, baja) : alta; }
     // the last word is the one that counts: whatever it lands on goes away
-    for (const o of this.pows) if (o !== t && o.visible && Math.abs(o.x - t.x) < (o.width + t.width) / 2 - 6 && o.y - o.height < t.y - 6 && t.y - t.height < o.y - 6) { this.tweens.killTweensOf(o); this.tweens.add({ targets: o, alpha: 0, duration: 70, onComplete: () => o.setVisible(false) }); }
+    for (const o of this.pows) if (o !== t && o.visible && Math.abs(o.x - t.x) < (o.width + t.width) / 2 - 6 && o.y - o.height < t.y - 6 && t.y - t.height < o.y - 6) { this.tweens.killTweensOf(o); o.setVisible(false); }
     // it bursts bigger than it is and settles
-    this.tweens.add({ targets: t, scale: 1, y: t.y - 10, duration: 170, ease: 'Back.Out', easeParams: [3.2], onComplete: () => this.tweens.add({ targets: t, alpha: 0, y: t.y - 6, duration: 260, delay: k === 1 ? 420 : k === 2 ? 340 : 620, onComplete: () => t.setVisible(false) }) });
+    const caben = k > 1 && (t.width * (k + 1)) / k < this.cameras.main.worldView.width - 8, pasos = k === 1 ? [key] : [de(k - 1), caben ? de(k + 1) : key, key], viste = (q: string): void => { if (t.texture.key !== q) t.setTexture(q); }; viste(pasos[0]);
+    this.tweens.add({ targets: t, y: t.y - 10, duration: 170, ease: 'Back.Out', easeParams: [3.2], onUpdate: (w: Phaser.Tweens.Tween) => viste(pasos[w.progress < 0.2 ? 0 : w.progress < 0.6 ? Math.min(1, pasos.length - 1) : pasos.length - 1]),
+      onComplete: () => { viste(key); this.tweens.add({ targets: t, y: t.y - 6, duration: 70, delay: k === 1 ? 540 : k === 2 ? 460 : 740, onStart: () => viste(pasos[0]), onComplete: () => t.setVisible(false) }); } });
   }
 
   /** The strip with the giant face of `v` and a word. */
@@ -447,6 +450,8 @@ export class MatchScene extends Phaser.Scene {
     if (this.cfg.fastForward) return;
     this.quien = v; this.franja.pie = this.inset; this.franja.tactil = !!window.matchMedia?.('(pointer: coarse)').matches;
     this.franja.sale({ hoja: v.sheet(), meta: v.meta, clave: v.sprite.texture.key, gesto, titulo: titulo.toUpperCase(), sub: v.p.name.toUpperCase(), col, dir: v.p.team === 0 ? 1 : -1, dur, cabeza: v.top - this.cam.y, pies: v.sprite.y - this.cam.y, sitio: this.cam.y - BOUNDS.y0 });
+    // (the small words that it lands on go away: it is the one that counts)
+    const w = this.cameras.main.worldView; for (const o of this.pows) if (o.visible && o.y - o.height / 2 - w.y < this.franja.borde(o.x - o.width / 2 - w.x, o.x + o.width / 2 - w.x)) { this.tweens.killTweensOf(o); o.setVisible(false); }
   }
   /** Whose face is on the strip: while it is at the top the camera goes up what it takes for his head to be under it. */
   private quien: NesPlayer | null = null;
@@ -521,7 +526,7 @@ export class MatchScene extends Phaser.Scene {
   }
 
 
-  setPaused(on: boolean): void { this.paused = on; if (!on) this.ctl?.resetClock(); }
+  setPaused(on: boolean): void { this.paused = on; if (on) this.corte?.quita(); else this.ctl?.resetClock(); }
   get steps(): number { return this.stepsRun; }
   get match(): Match { return this.ctl.m; }
   get ticks(): number { return this.lastTick; }

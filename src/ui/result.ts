@@ -97,7 +97,7 @@ function corre(box: HTMLElement, F: Final, d: ResultDeps): void {
     if (!box.isConnected) return; requestAnimationFrame(cuadro);
     t += Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now; li.ajusta(); while (suena.length && t >= suena[0][0]) { const s = suena.shift()!; services.audio?.play(s[1], s[2]); }
     if (!tapado && t > FIN_T.tapa) { tapado = true; d.tapado?.(); } if (!listo && t > 0.55) { listo = true; box.classList.add('listo'); } if (!lleno && t > 1.2) { lleno = true; box.querySelectorAll<HTMLElement>('.xp i').forEach((i) => { i.style.width = `${i.dataset.to}%`; }); }
-    if (t - midio > 0.4) { midio = t; y = Math.round((pie.offsetTop - li.cv.offsetTop + li.cv.offsetHeight / 2) / li.px) - 1; }
+    if (t - midio > 0.4) { midio = t; y = Math.round((pie.offsetTop - li.cv.offsetTop) / li.px) - 1; }
     F.pinta(li.c, t, y);
   };
   requestAnimationFrame(cuadro);

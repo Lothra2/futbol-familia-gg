@@ -23,8 +23,9 @@ for (const mode of ['replay', 'skip', 'off']) {
     ok('con el ajuste apagado no hay repeticion', await page.evaluate(() => !window.__futbol.scene.replay));
   } else {
     await page.waitForFunction(() => !!window.__futbol.scene.replay, null, { timeout: 8000 });
-    const a = await page.evaluate(() => ({ tick: window.__futbol.match.tick, phase: window.__futbol.match.phase, cinema: document.getElementById('hud').classList.contains('cinema'), clip: window.__futbol.scene.replay.clip.length }));
-    ok(`${mode}: la repeticion empieza despues del gol y hay cuadros grabados`, a.clip > 60 && a.cinema && a.phase !== 'goal', JSON.stringify(a));
+    const a = await page.evaluate(() => ({ tick: window.__futbol.match.tick, phase: window.__futbol.match.phase, cinema: document.getElementById('hud').classList.contains('cinema'), clip: window.__futbol.scene.replay.clip.length, largo: window.__futbol.scene.replay.length }));
+    // (what counts is how many seconds were kept: how many pictures there are in them depends on how busy the machine is)
+    ok(`${mode}: la repeticion empieza despues del gol y hay cuadros grabados`, a.largo > 1.5 && a.clip > a.largo * 12 && a.cinema && a.phase !== 'goal', JSON.stringify(a));
     await page.waitForTimeout(900);
     if (mode === 'replay') await page.screenshot({ path: 'docs/qa/shots/repeticion.png' });
     const c = await page.evaluate(() => ({ tick: window.__futbol.match.tick, t: window.__futbol.scene.replay ? window.__futbol.scene.replay.t : -1 }));

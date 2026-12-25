@@ -1,5 +1,5 @@
 // M7: title, main menu, quick match, Cup, showcase and settings fit the phone, start a match with the chosen options and come back with the pause menu.
-import { startPreview, launch, openGame } from './lib.mjs';
+import { startPreview, launch, openGame, torcidos } from './lib.mjs';
 const srv = await startPreview();
 const b = await launch();
 let bad = 0;
@@ -32,7 +32,8 @@ for (const [w, h] of [[750, 292], [667, 375], [844, 390], [926, 428], [1024, 768
   ok(`${w}x${h}: el muñeco del menu cambia con la opcion y no tapa los botones`, heroe.a === 'quick' && heroe.b === 'cup' && heroe.estado === 'menu' && heroe.libre >= heroe.fin && !!heroe.logo, JSON.stringify(heroe));
   await page.evaluate(() => document.querySelector('#s-main [data-act=quick]').focus()); await page.waitForTimeout(700);
   await page.screenshot({ path: `docs/qa/shots/m7_main_${w}x${h}.png` });
-  // every screen opens, has its back button in view and Escape goes back
+  // every screen opens, has its back button in view and Escape goes back. And no picture has a square fatter than another
+  const tor = await torcidos(page), mal = [];
   for (const act of ['quick', 'cup', 'vitrina', 'settings', 'training', 'daily', 'guide']) {
     await page.click(`#s-main [data-act=${act}]`); await page.waitForSelector(`#s-${act}`);
     // (the title, the boxes and the button come in from the sides: a third of a second)
@@ -43,9 +44,13 @@ for (const [w, h] of [[750, 292], [667, 375], [844, 390], [926, 428], [1024, 768
       const go = await page.evaluate(() => { const r = document.querySelector('.go').getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; });
       ok(`${w}x${h}: "A jugar" se ve sin desplazar`, inView(go, w, h), JSON.stringify(go));
     }
-    await page.screenshot({ path: `docs/qa/shots/m7_${act}_${w}x${h}.png` });
+    await page.screenshot({ path: `docs/qa/shots/m7_${act}_${w}x${h}.png` }); tor.push(...(await torcidos(page)).map((q) => `${act}: ${q}`));
+    // the accent of the title is whole, and the arrow for more is there only when there is more
+    mal.push(...await page.evaluate((act) => { const l = document.querySelector('.mhead .let')?.getBoundingClientRect(), c = document.querySelector('.cuerpo, .gbody'), hay = c.scrollHeight - c.clientHeight - c.scrollTop > 14; return [...(l && l.top < -0.5 ? [`${act}: título cortado ${l.top}`] : []), ...(c.parentElement.classList.contains('mas') !== hay ? [`${act}: flecha ${!hay}`] : [])]; }, act));
     await page.keyboard.press('Escape'); await page.waitForSelector('#s-main');
   }
+  ok(`${w}x${h}: en el menú y en sus pantallas cada dibujo es de cuadritos iguales`, tor.length === 0, tor.slice(0, 4).join(' | '));
+  ok(`${w}x${h}: los títulos salen enteros y la flecha de más abajo no miente`, mal.length === 0, mal.join(' | '));
   // quick match with chosen options: 2 players, easy controls, easy rival, 1:00, Tiburoncitos, and the Waiting Room: Papá and Juandi swap places, 2-2-1, rain
   await page.click('#s-main [data-act=quick]'); await page.waitForSelector('#s-quick');
   await page.click('#players .chip-o[data-i="1"]');
@@ -72,6 +77,8 @@ for (const [w, h] of [[750, 292], [667, 277], [844, 390]]) {
   await page.waitForSelector('#s-main'); await page.click('#s-main [data-act=fs]'); await page.waitForSelector('#fs-help'); await page.waitForTimeout(200);
   const r = await page.evaluate(() => { const p = document.querySelector('#fs-help .panel'), q = document.querySelector('#fs-close').getBoundingClientRect(); return { pasos: document.querySelectorAll('#fs-help li').length, cabe: p.scrollHeight <= p.clientHeight + 1, abajo: q.bottom, fondo: getComputedStyle(p).borderRadius }; });
   ok(`${w}x${h}: los pasos para verlo en pantalla completa caben con su botón`, r.pasos === 3 && r.cabe && r.abajo <= h && r.fondo === '0px', JSON.stringify(r));
+  const ico = await page.evaluate(() => { const i = document.querySelector('#fs-help li img'); return { ancho: i.naturalWidth, n: (i.getBoundingClientRect().width * devicePixelRatio) / 90, como: getComputedStyle(i).imageRendering }; });
+  ok(`${w}x${h}: el icono de la app sale con cuadros enteros, sin suavizar`, ico.ancho === 180 && ico.n >= 0.99 && Math.abs(ico.n - Math.round(ico.n)) < 0.01 && ico.como === 'pixelated', JSON.stringify(ico));
   await page.click('#fs-close'); ok(`${w}x${h}: y se cierran`, await page.evaluate(() => !document.getElementById('fs-help') && !!document.getElementById('s-main')));
   ok(`${w}x${h}: sin errores de consola (pantalla completa)`, errors.length === 0, errors.join('|')); await ctx.close();
 }
